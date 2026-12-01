@@ -44,11 +44,12 @@ interface CategoryTreeItem {
 }
 
 interface AdDetailsModalProps {
-  id: number | null;
+  id?: number | null;
+  slug?: string | null;
   onClose: () => void;
 }
 
-export function AdDetailsModal({ id, onClose }: AdDetailsModalProps) {
+export function AdDetailsModal({ id, slug, onClose }: AdDetailsModalProps) {
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isOrderOpen, setIsOrderOpen] = useState(false);
@@ -64,12 +65,17 @@ export function AdDetailsModal({ id, onClose }: AdDetailsModalProps) {
   });
 
   const { data: ad, isLoading, isError } = useQuery({
-    queryKey: ["advertisement", id],
+    queryKey: slug ? ["advertisement", "slug", slug] : ["advertisement", id],
     queryFn: async () => {
-      const data = await api(`/advertisements/${id}`);
+      const data = await api(
+        slug
+          ? `/advertisements/slug/${encodeURIComponent(slug)}`
+          : `/advertisements/${id}`,
+      );
       return data;
     },
-    enabled: !!id,
+    enabled: !!(slug || id),
+    retry: false, // a 404 (deleted ad) should show the fallback immediately
   });
 
   const getCategoryName = () => {
@@ -87,7 +93,7 @@ export function AdDetailsModal({ id, onClose }: AdDetailsModalProps) {
 
   const deleteMutation = useMutation({
     mutationFn: async () => {
-      await api(`/advertisements/${id}`, { method: "DELETE" });
+      await api(`/advertisements/${ad?.id ?? id}`, { method: "DELETE" });
     },
     onSuccess: () => {
       toast.success("Advertisement deleted");
@@ -99,18 +105,19 @@ export function AdDetailsModal({ id, onClose }: AdDetailsModalProps) {
     },
   });
 
-  if (!id) return null;
+  if (!id && !slug) return null;
 
   const isOwner = profile && ad && profile.id === ad.userId;
   const isAdmin = profile && (profile.role === "ADMIN" || (profile.role as string) === "admin");
   const showEdit = isOwner;
   const showDelete = isOwner || isAdmin;
-  // Show Order button to any logged-in user who is NOT the ad owner
-  const canOrder = profile && ad && profile.id !== ad.userId;
+  // Only regular USER accounts (who are not the ad owner) can place orders
+  const isRegularUser = profile && (profile.role === "USER" || (profile.role as string) === "user");
+  const canOrder = Boolean(isRegularUser && ad && profile.id !== ad.userId);
 
   return (
     <>
-      <Dialog open={!!id} onOpenChange={(open) => !open && onClose()}>
+      <Dialog open={!!(id || slug)} onOpenChange={(open) => !open && onClose()}>
         <DialogContent className="max-w-5xl w-[95vw] h-[90vh] p-0 overflow-hidden bg-background/95 backdrop-blur-sm border shadow-2xl flex flex-col data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 sm:rounded-xl">
           <DialogTitle className="sr-only">Advertisement Details</DialogTitle>
           <DialogDescription className="sr-only">View complete details of this advertisement</DialogDescription>
@@ -129,7 +136,7 @@ export function AdDetailsModal({ id, onClose }: AdDetailsModalProps) {
                 </div>
               ) : isError || !ad ? (
                 <div className="flex flex-col items-center justify-center py-20 text-center">
-                  <p className="text-destructive mb-2">Failed to load advertisement details.</p>
+                  <p className="text-muted-foreground mb-4">This advertisement is no longer available.</p>
                   <Button variant="outline" onClick={onClose}>Close</Button>
                 </div>
               ) : (
@@ -235,7 +242,8 @@ export function AdDetailsModal({ id, onClose }: AdDetailsModalProps) {
           isOpen={isEditOpen}
           onOpenChange={setIsEditOpen}
           onSuccess={() => {
-            queryClient.invalidateQueries({ queryKey: ["advertisement", id] });
+            queryClient.invalidateQueries({ queryKey: ["advertisement"] });
+            queryClient.invalidateQueries({ queryKey: ["listings"] });
           }}
         />
       )}

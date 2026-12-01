@@ -17,6 +17,8 @@ export interface Notification {
   title: string;
   body: string;
   orderId: number | null;
+  adId: number | null;
+  adSlug: string | null;
   readAt: string | null; // ISO string, null = unread
   createdAt: string;
 }

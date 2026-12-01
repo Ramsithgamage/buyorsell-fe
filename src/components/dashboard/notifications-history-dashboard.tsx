@@ -24,6 +24,8 @@ interface Notification {
   title: string;
   body: string;
   orderId: number | null;
+  adId: number | null;
+  adSlug: string | null;
   readAt: string | null;
   createdAt: string;
 }
