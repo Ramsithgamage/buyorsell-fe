@@ -14,6 +14,10 @@ import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { useNavigate } from "@tanstack/react-router";
+import { NotificationActions } from "@/components/notification-actions";
+import { AdDetailsModal } from "@/components/ad-details-modal";
+import { getOrderDestination } from "@/lib/notification-links";
 import type { NotificationType } from "@/hooks/use-notifications";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -92,6 +96,12 @@ export function NotificationsHistoryDashboard() {
   const [page, setPage] = useState(1);
   const [typeFilter, setTypeFilter] = useState<NotificationType | "ALL">("ALL");
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [adModal, setAdModal] = useState<{
+    id: number | null;
+    slug: string | null;
+  } | null>(null);
 
   // Build the query string
   const queryString = [
@@ -131,6 +141,19 @@ export function NotificationsHistoryDashboard() {
     } catch {
       toast.error("Failed to mark notification as read.");
     }
+  };
+
+  // ── Inline actions ─────────────────────────────────────────────────────────
+
+  const handleViewAd = (n: Notification) => {
+    if (n.readAt === null) handleMarkRead(n.id);
+    setAdModal({ id: n.adId, slug: n.adSlug });
+  };
+
+  const handleViewOrder = (n: Notification) => {
+    if (n.readAt === null) handleMarkRead(n.id);
+    const { tab, subTab } = getOrderDestination(n.type);
+    navigate({ to: "/dashboard", search: { tab, subTab } });
   };
 
   // ── Render ─────────────────────────────────────────────────────────────────
@@ -226,8 +249,20 @@ export function NotificationsHistoryDashboard() {
               return (
                 <div
                   key={n.id}
+                  role="button"
+                  tabIndex={0}
+                  aria-expanded={expandedId === n.id}
+                  onClick={() =>
+                    setExpandedId((cur) => (cur === n.id ? null : n.id))
+                  }
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setExpandedId((cur) => (cur === n.id ? null : n.id));
+                    }
+                  }}
                   className={cn(
-                    "flex items-start gap-3 px-4 py-3.5 transition-colors",
+                    "flex cursor-pointer items-start gap-3 px-4 py-3.5 transition-colors hover:bg-accent/50",
                     isUnread && "bg-brand/5",
                   )}
                 >
@@ -256,6 +291,19 @@ export function NotificationsHistoryDashboard() {
                     <p className="text-sm text-foreground leading-snug">
                       {n.body}
                     </p>
+                    {expandedId === n.id && (
+                      <NotificationActions
+                        notification={n}
+                        onViewAd={(e) => {
+                          e.stopPropagation();
+                          handleViewAd(n);
+                        }}
+                        onViewOrder={(e) => {
+                          e.stopPropagation();
+                          handleViewOrder(n);
+                        }}
+                      />
+                    )}
                   </div>
 
                   {/* Mark-as-read */}
@@ -264,7 +312,10 @@ export function NotificationsHistoryDashboard() {
                       variant="ghost"
                       size="sm"
                       className="h-7 text-xs text-muted-foreground hover:text-brand shrink-0"
-                      onClick={() => handleMarkRead(n.id)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleMarkRead(n.id);
+                      }}
                     >
                       Mark read
                     </Button>
@@ -309,6 +360,14 @@ export function NotificationsHistoryDashboard() {
             </Button>
           </div>
         </div>
+      )}
+
+      {adModal && (
+        <AdDetailsModal
+          id={adModal.id}
+          slug={adModal.slug}
+          onClose={() => setAdModal(null)}
+        />
       )}
     </div>
   );

@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { Bell, Check, CheckCheck, Package, ShoppingBag, Truck, XCircle } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { Button } from "@/components/ui/button";
@@ -10,6 +12,9 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 import { useNotifications, type Notification, type NotificationType } from "@/hooks/use-notifications";
+import { NotificationActions } from "@/components/notification-actions";
+import { AdDetailsModal } from "@/components/ad-details-modal";
+import { getOrderDestination } from "@/lib/notification-links";
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
@@ -56,10 +61,18 @@ function formatNotificationTime(isoString: string): {
 
 function NotificationRow({
   notification,
+  expanded,
+  onToggle,
   onMarkRead,
+  onViewAd,
+  onViewOrder,
 }: {
   notification: Notification;
+  expanded: boolean;
+  onToggle: () => void;
   onMarkRead: (id: number) => void;
+  onViewAd: (n: Notification) => void;
+  onViewOrder: (n: Notification) => void;
 }) {
   const isUnread = notification.readAt === null;
   const { timeAgo, formattedLocal } = formatNotificationTime(
@@ -68,8 +81,18 @@ function NotificationRow({
 
   return (
     <div
+      role="button"
+      tabIndex={0}
+      aria-expanded={expanded}
+      onClick={onToggle}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onToggle();
+        }
+      }}
       className={cn(
-        "flex items-start gap-3 px-4 py-3 transition-colors",
+        "flex cursor-pointer items-start gap-3 px-4 py-3 transition-colors hover:bg-accent/50",
         isUnread && "bg-brand/5",
       )}
     >
@@ -78,7 +101,12 @@ function NotificationRow({
 
       {/* Text */}
       <div className="flex-1 min-w-0">
-        <p className="text-sm leading-snug text-foreground line-clamp-2">
+        <p
+          className={cn(
+            "text-sm leading-snug text-foreground",
+            !expanded && "line-clamp-2",
+          )}
+        >
           {notification.body}
         </p>
         <p
@@ -87,12 +115,29 @@ function NotificationRow({
         >
           {formattedLocal} · {timeAgo}
         </p>
+
+        {expanded && (
+          <NotificationActions
+            notification={notification}
+            onViewAd={(e) => {
+              e.stopPropagation();
+              onViewAd(notification);
+            }}
+            onViewOrder={(e) => {
+              e.stopPropagation();
+              onViewOrder(notification);
+            }}
+          />
+        )}
       </div>
 
       {/* Mark-as-read button (only when unread) */}
       {isUnread && (
         <button
-          onClick={() => onMarkRead(notification.id)}
+          onClick={(e) => {
+            e.stopPropagation();
+            onMarkRead(notification.id);
+          }}
           title="Mark as read"
           className="mt-0.5 shrink-0 text-muted-foreground hover:text-brand transition-colors"
         >
@@ -102,7 +147,6 @@ function NotificationRow({
     </div>
   );
 }
-
 // ── Main component ─────────────────────────────────────────────────────────────
 
 interface NotificationBellProps {
@@ -113,9 +157,30 @@ interface NotificationBellProps {
 export function NotificationBell({ enabled }: NotificationBellProps) {
   const { notifications, unreadCount, initialised, markAsRead, markAllRead } =
     useNotifications(enabled);
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [adModal, setAdModal] = useState<{
+    id: number | null;
+    slug: string | null;
+  } | null>(null);
+
+  const handleViewAd = (n: Notification) => {
+    if (n.readAt === null) markAsRead(n.id);
+    setAdModal({ id: n.adId, slug: n.adSlug });
+    setOpen(false);
+  };
+
+  const handleViewOrder = (n: Notification) => {
+    if (n.readAt === null) markAsRead(n.id);
+    setOpen(false);
+    const { tab, subTab } = getOrderDestination(n.type);
+    navigate({ to: "/dashboard", search: { tab, subTab } });
+  };
 
   return (
-    <Popover>
+    <>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
           id="notification-bell"
@@ -180,7 +245,13 @@ export function NotificationBell({ enabled }: NotificationBellProps) {
                 <NotificationRow
                   key={n.id}
                   notification={n}
+                  expanded={expandedId === n.id}
+                  onToggle={() =>
+                    setExpandedId((cur) => (cur === n.id ? null : n.id))
+                  }
                   onMarkRead={markAsRead}
+                  onViewAd={handleViewAd}
+                  onViewOrder={handleViewOrder}
                 />
               ))}
             </div>
@@ -203,6 +274,16 @@ export function NotificationBell({ enabled }: NotificationBellProps) {
         )}
       </PopoverContent>
     </Popover>
+
+    {/* Rendered outside the popover so it survives the popover closing */}
+    {adModal && (
+      <AdDetailsModal
+        id={adModal.id}
+        slug={adModal.slug}
+        onClose={() => setAdModal(null)}
+      />
+    )}
+    </>
   );
 }
 
