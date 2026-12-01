@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import {
   Package,
   Truck,
@@ -260,7 +260,23 @@ function OrdersTable({
 
 // ── Main component ────────────────────────────────────────────────────────────
 
-export function OrdersDashboard() {
+const ORDER_SUB_TABS = ["pending", "shipped", "cancelled"] as const;
+type OrderSubTab = (typeof ORDER_SUB_TABS)[number];
+
+export function OrdersDashboard({ subTab }: { subTab?: string }) {
+  const navigate = useNavigate();
+  const activeTab: OrderSubTab = ORDER_SUB_TABS.includes(subTab as OrderSubTab)
+    ? (subTab as OrderSubTab)
+    : "pending";
+
+  const handleTabChange = (value: string) => {
+    navigate({
+      to: "/dashboard",
+      search: (prev) => ({ ...prev, subTab: value }),
+      replace: true,
+    });
+  };
+
   return (
     <div className="p-6 space-y-6">
       {/* Header */}
@@ -275,7 +291,7 @@ export function OrdersDashboard() {
       </div>
 
       {/* Three-tab layout */}
-      <Tabs defaultValue="pending">
+      <Tabs value={activeTab} onValueChange={handleTabChange}>
         <TabsList className="mb-4">
           <TabsTrigger value="pending" id="orders-tab-pending" className="gap-1.5">
             <Package className="h-3.5 w-3.5" />

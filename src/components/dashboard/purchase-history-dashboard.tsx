@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import {
   ShoppingBag,
   Truck,
@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { DataTable, type Column } from "@/components/dashboard/data-table";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -52,7 +53,25 @@ interface PaginatedOrders {
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
-export function PurchaseHistoryDashboard() {
+const PURCHASE_SUB_TABS = ["active", "cancelled"] as const;
+type PurchaseSubTab = (typeof PURCHASE_SUB_TABS)[number];
+
+export function PurchaseHistoryDashboard({ subTab }: { subTab?: string }) {
+  const navigate = useNavigate();
+  const activeTab: PurchaseSubTab = PURCHASE_SUB_TABS.includes(
+    subTab as PurchaseSubTab,
+  )
+    ? (subTab as PurchaseSubTab)
+    : "active";
+
+  const handleTabChange = (value: string) => {
+    navigate({
+      to: "/dashboard",
+      search: (prev) => ({ ...prev, subTab: value }),
+      replace: true,
+    });
+  };
+
   const [activeOrdersPage, setActiveOrdersPage] = useState(1);
   const [cancelledOrdersPage, setCancelledOrdersPage] = useState(1);
   const queryClient = useQueryClient();
@@ -256,42 +275,47 @@ export function PurchaseHistoryDashboard() {
         </p>
       </div>
 
-      {/* Active Orders */}
-      <section className="space-y-3">
-        <h2 className="text-sm font-medium text-muted-foreground uppercase tracking-wide">
-          Active Orders
-        </h2>
-        <DataTable
-          columns={activeOrderColumns}
-          data={
-            (activeOrders?.data as unknown as Record<string, unknown>[]) ?? []
-          }
-          meta={activeOrders?.meta}
-          onPageChange={setActiveOrdersPage}
-          isLoading={activeOrdersLoading}
-          emptyMessage="You haven't placed any orders yet."
-        />
-      </section>
+      <Tabs value={activeTab} onValueChange={handleTabChange}>
+        <TabsList className="mb-4">
+          <TabsTrigger value="active" id="purchase-tab-active" className="gap-1.5">
+            <Truck className="h-3.5 w-3.5" />
+            Active Orders
+          </TabsTrigger>
+          <TabsTrigger value="cancelled" id="purchase-tab-cancelled" className="gap-1.5">
+            <XCircle className="h-3.5 w-3.5" />
+            Cancelled Orders
+          </TabsTrigger>
+        </TabsList>
 
-      {/* Cancelled Orders */}
-      <section className="space-y-3">
-        <h2 className="text-sm font-medium text-muted-foreground uppercase tracking-wide">
-          Cancelled Orders
-        </h2>
-        <DataTable
-          columns={cancelledOrderColumns}
-          data={
-            (cancelledOrders?.data as unknown as Record<
-              string,
-              unknown
-            >[]) ?? []
-          }
-          meta={cancelledOrders?.meta}
-          onPageChange={setCancelledOrdersPage}
-          isLoading={cancelledOrdersLoading}
-          emptyMessage="No cancelled orders."
-        />
-      </section>
+        <TabsContent value="active">
+          <DataTable
+            columns={activeOrderColumns}
+            data={
+              (activeOrders?.data as unknown as Record<string, unknown>[]) ?? []
+            }
+            meta={activeOrders?.meta}
+            onPageChange={setActiveOrdersPage}
+            isLoading={activeOrdersLoading}
+            emptyMessage="You haven't placed any orders yet."
+          />
+        </TabsContent>
+
+        <TabsContent value="cancelled">
+          <DataTable
+            columns={cancelledOrderColumns}
+            data={
+              (cancelledOrders?.data as unknown as Record<
+                string,
+                unknown
+              >[]) ?? []
+            }
+            meta={cancelledOrders?.meta}
+            onPageChange={setCancelledOrdersPage}
+            isLoading={cancelledOrdersLoading}
+            emptyMessage="No cancelled orders."
+          />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

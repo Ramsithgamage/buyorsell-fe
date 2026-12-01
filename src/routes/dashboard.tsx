@@ -14,6 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 const dashboardSearchSchema = z.object({
   tab: z.string().optional().catch(undefined),
+  subTab: z.string().optional().catch(undefined),
 });
 
 export const Route = createFileRoute("/dashboard")({
@@ -61,7 +62,7 @@ function LoadingShell() {
 function DashboardPage() {
   const navigate = useNavigate();
   const { user, isLoading, isAuthenticated, isAdmin, isVendor } = useAuth();
-  const { tab } = Route.useSearch();
+  const { tab, subTab } = Route.useSearch();
 
   useEffect(() => {
     // Only redirect if we are not loading AND there is no authenticated user
@@ -76,9 +77,9 @@ function DashboardPage() {
   const renderContent = () => {
     if (isLoading || !user) return <LoadingShell />;
     // Orders tab is available for USER and VENDOR roles (not admin)
-    if (tab === "orders" && !isAdmin) return <OrdersDashboard />;
+    if (tab === "orders" && !isAdmin) return <OrdersDashboard subTab={subTab} />;
     // Purchase History tab is USER-only
-    if (tab === "purchase-history" && !isAdmin && !isVendor) return <PurchaseHistoryDashboard />;
+    if (tab === "purchase-history" && !isAdmin && !isVendor) return <PurchaseHistoryDashboard subTab={subTab} />;
     // Notifications history — available to all roles
     if (tab === "notifications") return <NotificationsHistoryDashboard />;
     if (isAdmin) return <AdminDashboard user={user} />;
