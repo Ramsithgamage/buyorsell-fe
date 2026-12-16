@@ -38,7 +38,9 @@ export const api = async (endpoint: string, options: RequestInit = {}) => {
     } catch (e) {
       // Ignore JSON parse error, use default statusText
     }
-    throw new Error(errorMessage);
+    const err = new Error(errorMessage) as Error & { status?: number };
+    err.status = response.status;
+    throw err;
   }
 
   // Handle empty responses (like 204 No Content)

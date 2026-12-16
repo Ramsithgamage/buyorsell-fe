@@ -11,6 +11,7 @@ import {
   LeafyGreen,
   LogOut,
   Bell,
+  Gavel,
 } from "lucide-react";
 import {
   Sidebar,
@@ -34,6 +35,7 @@ import type { UserProfile } from "@/hooks/use-profile";
 const userNav = [
   { label: "Overview", to: "/dashboard", icon: LayoutDashboard, section: "My Account" },
   { label: "My Listings", to: "/dashboard", icon: ListOrdered, section: "My Account" },
+  { label: "My Bids", to: "/dashboard", search: { tab: "my-bids" }, icon: Gavel, section: "My Account" },
   { label: "Orders", to: "/dashboard", search: { tab: "orders" }, icon: Package, section: "My Account" },
   { label: "Purchase History", to: "/dashboard", search: { tab: "purchase-history" }, icon: ShoppingBag, section: "My Account" },
   { label: "Notifications", to: "/dashboard", search: { tab: "notifications" }, icon: Bell, section: "My Account" },

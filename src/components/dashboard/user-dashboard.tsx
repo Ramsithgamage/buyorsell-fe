@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   PlusCircle,
   Eye,
+  Gavel,
   Pencil,
   ToggleLeft,
   ToggleRight,
@@ -14,6 +15,7 @@ import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { StatsCard } from "@/components/dashboard/stats-card";
 import { DataTable, type Column } from "@/components/dashboard/data-table";
+import { SellerAdBidsDialog } from "@/components/dashboard/seller-ad-bids-dialog";
 import { Button } from "@/components/ui/button";
 import type { UserProfile } from "@/hooks/use-profile";
 
@@ -47,6 +49,7 @@ interface UserDashboardProps {
 
 export function UserDashboard({ user }: UserDashboardProps) {
   const [page, setPage] = useState(1);
+  const [bidsAd, setBidsAd] = useState<{ id: number; title: string } | null>(null);
   const queryClient = useQueryClient();
 
   const toggleStatusMutation = useMutation({
@@ -124,6 +127,17 @@ export function UserDashboard({ user }: UserDashboardProps) {
       label: "",
       render: (row) => (
         <div className="flex items-center gap-1">
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-7 gap-1 px-2 text-xs"
+            onClick={() =>
+              setBidsAd({ id: Number(row.id), title: String(row.title) })
+            }
+          >
+            <Gavel className="h-3.5 w-3.5" />
+            Bids
+          </Button>
           <Link to="/listing/$id" params={{ id: String(row.id) }}>
             <Button variant="ghost" size="icon" className="h-7 w-7" title="View">
               <Eye className="h-3.5 w-3.5" />
@@ -195,6 +209,8 @@ export function UserDashboard({ user }: UserDashboardProps) {
           emptyMessage="You haven't posted any listings yet."
         />
       </section>
+
+      <SellerAdBidsDialog ad={bidsAd} onClose={() => setBidsAd(null)} />
     </div>
   );
 }

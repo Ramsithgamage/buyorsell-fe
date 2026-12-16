@@ -7,6 +7,7 @@ import { UserDashboard } from "@/components/dashboard/user-dashboard";
 import { VendorDashboard } from "@/components/dashboard/vendor-dashboard";
 import { AdminDashboard } from "@/components/dashboard/admin-dashboard";
 import { OrdersDashboard } from "@/components/dashboard/orders-dashboard";
+import { MyBidsDashboard } from "@/components/dashboard/my-bids-dashboard";
 import { PurchaseHistoryDashboard } from "@/components/dashboard/purchase-history-dashboard";
 import { NotificationsHistoryDashboard } from "@/components/dashboard/notifications-history-dashboard";
 import { useAuth } from "@/hooks/use-auth";
@@ -78,6 +79,8 @@ function DashboardPage() {
     if (isLoading || !user) return <LoadingShell />;
     // Orders tab is available for USER and VENDOR roles (not admin)
     if (tab === "orders" && !isAdmin) return <OrdersDashboard subTab={subTab} />;
+    // My Bids tab is USER-only
+    if (tab === "my-bids" && !isAdmin && !isVendor) return <MyBidsDashboard subTab={subTab} />;
     // Purchase History tab is USER-only
     if (tab === "purchase-history" && !isAdmin && !isVendor) return <PurchaseHistoryDashboard subTab={subTab} />;
     // Notifications history — available to all roles

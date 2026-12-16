@@ -26,6 +26,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { ImageGallery } from "@/components/image-gallery";
 import { AdEditModal } from "@/components/ad-edit-modal";
+import { AdBidPanel } from "@/components/ad-bid-panel";
 import { OrderFormModal } from "@/components/order-form-modal";
 import { WishlistButton } from "@/components/wishlist-button";
 
@@ -111,9 +112,12 @@ export function AdDetailsModal({ id, slug, onClose }: AdDetailsModalProps) {
   const isAdmin = profile && (profile.role === "ADMIN" || (profile.role as string) === "admin");
   const showEdit = isOwner;
   const showDelete = isOwner || isAdmin;
-  // Only regular USER accounts (who are not the ad owner) can place orders
+  // Only regular USER accounts (who are not the ad owner) can place direct orders on non-bidding ads
   const isRegularUser = profile && (profile.role === "USER" || (profile.role as string) === "user");
-  const canOrder = Boolean(isRegularUser && ad && profile.id !== ad.userId);
+  const isBidAd = Boolean(ad?.biddingEnabled || ad?.biddingSummary);
+  const canOrder = Boolean(
+    isRegularUser && ad && !isBidAd && !ad.isSold && profile.id !== ad.userId,
+  );
 
   return (
     <>
@@ -165,12 +169,28 @@ export function AdDetailsModal({ id, slug, onClose }: AdDetailsModalProps) {
                           <span>Listed on: {new Date(ad.createdAt || ad.updatedAt).toLocaleDateString()}</span>
                         </div>
                       </div>
-                      <div className="mt-6 mb-8">
+                      <div className="mt-6 mb-8 flex items-center gap-3 flex-wrap">
                         <span className="text-4xl font-bold text-brand">
                           LKR {Number(ad.price).toLocaleString()}
                         </span>
+                        {ad.isSold && (
+                          <Badge className="bg-emerald-600 text-white hover:bg-emerald-600">
+                            Sold
+                          </Badge>
+                        )}
                       </div>
                     </div>
+
+                    {isBidAd && (
+                      <div className="mb-8">
+                        <AdBidPanel
+                          adId={ad.id}
+                          sellerId={ad.userId}
+                          adIsActive={ad.isActive}
+                          initialSummary={ad.biddingSummary ?? null}
+                        />
+                      </div>
+                    )}
 
                     <div className="prose prose-sm md:prose-base dark:prose-invert max-w-none mb-8 whitespace-pre-wrap">
                       <h3 className="text-lg font-semibold mb-2">Description</h3>

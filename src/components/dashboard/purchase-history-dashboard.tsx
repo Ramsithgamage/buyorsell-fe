@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
+import { formatLkr } from "@/lib/bidding";
 import { DataTable, type Column } from "@/components/dashboard/data-table";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -35,6 +36,8 @@ interface PlacedOrder {
   quantity: number;
   address: string;
   status: OrderStatus;
+  agreedPrice: string | null;
+  bidId?: number | null;
   createdAt: string;
   updatedAt: string;
   ad?: OrderAd;
@@ -153,6 +156,18 @@ export function PurchaseHistoryDashboard({ subTab }: { subTab?: string }) {
       ),
     },
     {
+      key: "agreedPrice",
+      label: "Agreed Price (LKR)",
+      render: (row) =>
+        row.agreedPrice ? (
+          <span className="tabular-nums text-sm font-medium">
+            {formatLkr(String(row.agreedPrice))}
+          </span>
+        ) : (
+          <span className="text-muted-foreground text-xs">—</span>
+        ),
+    },
+    {
       key: "status",
       label: "Status",
       render: (row) => {
@@ -239,6 +254,18 @@ export function PurchaseHistoryDashboard({ subTab }: { subTab?: string }) {
       render: (row) => (
         <span className="tabular-nums text-sm">{String(row.quantity)}</span>
       ),
+    },
+    {
+      key: "agreedPrice",
+      label: "Agreed Price (LKR)",
+      render: (row) =>
+        row.agreedPrice ? (
+          <span className="tabular-nums text-sm font-medium">
+            {formatLkr(String(row.agreedPrice))}
+          </span>
+        ) : (
+          <span className="text-muted-foreground text-xs">—</span>
+        ),
     },
     {
       key: "updatedAt",

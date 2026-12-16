@@ -2,14 +2,16 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
-import { UploadCloud, X, Plus, Package } from "lucide-react";
+import { UploadCloud, X, Gavel } from "lucide-react";
 import { api } from "@/lib/api";
+import { isValidMoney, toCents } from "@/lib/bidding";
 import { SiteHeader } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
+import { Switch } from "@/components/ui/switch";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "sonner";
 import {
   Select,
@@ -56,6 +58,9 @@ function PostAd() {
   const [price, setPrice] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [images, setImages] = useState<File[]>([]);
+  const [biddingEnabled, setBiddingEnabled] = useState(false);
+  const [bidMinPrice, setBidMinPrice] = useState("");
+  const [bidExpiresAt, setBidExpiresAt] = useState("");
   const [loading, setLoading] = useState(false);
 
   const { data: categories } = useQuery({
@@ -87,6 +92,29 @@ function PostAd() {
       return toast.error("Please fill in all required fields");
     }
 
+    const numericPrice = Number(price);
+    if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
+      return toast.error("Price must be greater than 0");
+    }
+
+    let parsedExpiresIso: string | undefined;
+    if (biddingEnabled) {
+      const trimmedMin = bidMinPrice.trim();
+      if (!trimmedMin || !isValidMoney(trimmedMin) || toCents(trimmedMin) <= 0n) {
+        return toast.error("Minimum bid price must be a positive amount with up to 2 decimals");
+      }
+      if (toCents(trimmedMin) > toCents(numericPrice.toFixed(2))) {
+        return toast.error("Minimum bid price cannot exceed the listing price");
+      }
+      if (bidExpiresAt.trim()) {
+        const expDate = new Date(bidExpiresAt);
+        if (Number.isNaN(expDate.getTime()) || expDate.getTime() <= Date.now()) {
+          return toast.error("Bidding expiry must be a future date and time");
+        }
+        parsedExpiresIso = expDate.toISOString();
+      }
+    }
+
     setLoading(true);
     try {
       const formData = new FormData();
@@ -94,6 +122,14 @@ function PostAd() {
       formData.append("description", description);
       formData.append("price", price.toString());
       formData.append("categoryId", categoryId);
+
+      if (biddingEnabled) {
+        formData.append("biddingEnabled", "true");
+        formData.append("bidMinPrice", bidMinPrice.trim());
+        if (parsedExpiresIso) {
+          formData.append("bidExpiresAt", parsedExpiresIso);
+        }
+      }
       
       images.forEach((file) => {
         formData.append("images", file);
@@ -208,6 +244,64 @@ function PostAd() {
                   </Select>
                 </div>
               </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0">
+                <div className="space-y-1">
+                  <CardTitle className="flex items-center gap-2">
+                    <Gavel className="h-4 w-4 text-brand" />
+                    Minimum-Price Bidding
+                  </CardTitle>
+                  <CardDescription>
+                    Allow buyers to place ascending bids instead of ordering directly.
+                  </CardDescription>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Label htmlFor="bidding-enabled" className="text-sm font-medium cursor-pointer">
+                    Enable bidding
+                  </Label>
+                  <Switch
+                    id="bidding-enabled"
+                    checked={biddingEnabled}
+                    onCheckedChange={setBiddingEnabled}
+                  />
+                </div>
+              </CardHeader>
+              {biddingEnabled && (
+                <CardContent className="grid gap-4 sm:grid-cols-2 border-t pt-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="bid-min-price">
+                      Minimum Bid Price (LKR) <span className="text-red-500">*</span>
+                    </Label>
+                    <Input
+                      id="bid-min-price"
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      placeholder="0.00"
+                      value={bidMinPrice}
+                      onChange={(e) => setBidMinPrice(e.target.value)}
+                      required={biddingEnabled}
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Must be greater than 0 and at most the listing price.
+                    </p>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="bid-expires-at">Bidding Expiry (optional)</Label>
+                    <Input
+                      id="bid-expires-at"
+                      type="datetime-local"
+                      value={bidExpiresAt}
+                      onChange={(e) => setBidExpiresAt(e.target.value)}
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Leave blank to keep bidding open until you accept or close.
+                    </p>
+                  </div>
+                </CardContent>
+              )}
             </Card>
 
             <Card>

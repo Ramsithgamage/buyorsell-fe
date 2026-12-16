@@ -7,10 +7,12 @@ import { toast } from "sonner";
 import { MapPin, Tag } from "lucide-react";
 
 import { SiteHeader } from "@/components/site-header";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ImageGallery } from "@/components/image-gallery";
 import { AdEditModal } from "@/components/ad-edit-modal";
+import { AdBidPanel } from "@/components/ad-bid-panel";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -134,12 +136,28 @@ function ListingDetail() {
                     <span>Listed on: {new Date(ad.createdAt || ad.updatedAt).toLocaleDateString()}</span>
                   </div>
                 </div>
-                <div className="mt-6 mb-8">
+                <div className="mt-6 mb-8 flex items-center gap-3 flex-wrap">
                   <span className="text-4xl font-bold text-brand">
                     LKR {Number(ad.price).toLocaleString()}
                   </span>
+                  {ad.isSold && (
+                    <Badge className="bg-emerald-600 text-white hover:bg-emerald-600">
+                      Sold
+                    </Badge>
+                  )}
                 </div>
               </div>
+
+              {(ad.biddingEnabled || ad.biddingSummary) && (
+                <div className="mb-8">
+                  <AdBidPanel
+                    adId={ad.id}
+                    sellerId={ad.userId}
+                    adIsActive={ad.isActive}
+                    initialSummary={ad.biddingSummary ?? null}
+                  />
+                </div>
+              )}
 
               <div className="prose prose-sm md:prose-base dark:prose-invert max-w-none mb-8 whitespace-pre-wrap">
                 <h3 className="text-lg font-semibold mb-3 border-b pb-2">Description</h3>
