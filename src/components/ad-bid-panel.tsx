@@ -50,6 +50,7 @@ export function AdBidPanel({
   const queryClient = useQueryClient();
   const { data: profile } = useProfile();
 
+  const [isFormOpen, setIsFormOpen] = useState(false);
   const [amount, setAmount] = useState("");
   const [address, setAddress] = useState("");
   const [message, setMessage] = useState("");
@@ -97,6 +98,7 @@ export function AdBidPanel({
       setAmount("");
       setMessage("");
       setErrorMessage(null);
+      setIsFormOpen(false);
       toast.success("Bid placed successfully!");
       queryClient.invalidateQueries({ queryKey: ["my-bids"] });
       queryClient.invalidateQueries({ queryKey: ["advertisement"] });
@@ -252,8 +254,9 @@ export function AdBidPanel({
         <div className="pt-2 border-t flex items-center justify-between gap-3">
           <p className="text-xs text-muted-foreground">Sign in to place a bid on this item.</p>
           <Link to="/auth">
-            <Button size="sm" className="bg-brand text-brand-foreground hover:bg-brand/90">
-              Sign in to Bid
+            <Button size="sm" className="gap-1.5 bg-brand text-brand-foreground hover:bg-brand/90">
+              <Gavel className="h-3.5 w-3.5" />
+              Place a bid
             </Button>
           </Link>
         </div>
@@ -271,7 +274,24 @@ export function AdBidPanel({
         </p>
       )}
 
-      {biddingOpen && profile && !isOwner && isBuyerRole && (
+      {biddingOpen && profile && !isOwner && isBuyerRole && !isFormOpen && (
+        <div className="pt-2 border-t">
+          <Button
+            id={`place-bid-btn-${adId}`}
+            type="button"
+            className="w-full gap-2 bg-brand text-brand-foreground hover:bg-brand/90"
+            onClick={() => {
+              setErrorMessage(null);
+              setIsFormOpen(true);
+            }}
+          >
+            <Gavel className="h-4 w-4" />
+            Place a bid
+          </Button>
+        </div>
+      )}
+
+      {biddingOpen && profile && !isOwner && isBuyerRole && isFormOpen && (
         <form onSubmit={handleSubmit} className="space-y-3 pt-3 border-t">
           {errorMessage && (
             <div className="rounded-lg bg-destructive/10 border border-destructive/20 p-2.5 text-xs text-destructive">
@@ -340,16 +360,29 @@ export function AdBidPanel({
             />
           </div>
 
-          <Button
-            type="submit"
-            className="w-full bg-brand text-brand-foreground hover:bg-brand/90"
-            disabled={placeBidMutation.isPending}
-          >
-            {placeBidMutation.isPending && (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            )}
-            {placeBidMutation.isPending ? "Placing bid…" : "Place Bid"}
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={placeBidMutation.isPending}
+              onClick={() => {
+                setErrorMessage(null);
+                setIsFormOpen(false);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              className="flex-1 bg-brand text-brand-foreground hover:bg-brand/90"
+              disabled={placeBidMutation.isPending}
+            >
+              {placeBidMutation.isPending && (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              )}
+              {placeBidMutation.isPending ? "Placing bid…" : "Place a bid"}
+            </Button>
+          </div>
         </form>
       )}
     </div>
