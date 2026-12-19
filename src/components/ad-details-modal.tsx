@@ -169,28 +169,21 @@ export function AdDetailsModal({ id, slug, onClose }: AdDetailsModalProps) {
                           <span>Listed on: {new Date(ad.createdAt || ad.updatedAt).toLocaleDateString()}</span>
                         </div>
                       </div>
-                      <div className="mt-6 mb-8 flex items-center gap-3 flex-wrap">
-                        <span className="text-4xl font-bold text-brand">
-                          LKR {Number(ad.price).toLocaleString()}
-                        </span>
-                        {ad.isSold && (
-                          <Badge className="bg-emerald-600 text-white hover:bg-emerald-600">
-                            Sold
-                          </Badge>
-                        )}
-                      </div>
+                      {(ad.price != null || ad.isSold) && (
+                        <div className="mt-6 mb-8 flex items-center gap-3 flex-wrap">
+                          {ad.price != null && (
+                            <span className="text-4xl font-bold text-brand">
+                              LKR {Number(ad.price).toLocaleString()}
+                            </span>
+                          )}
+                          {ad.isSold && (
+                            <Badge className="bg-emerald-600 text-white hover:bg-emerald-600">
+                              Sold
+                            </Badge>
+                          )}
+                        </div>
+                      )}
                     </div>
-
-                    {isBidAd && (
-                      <div className="mb-8">
-                        <AdBidPanel
-                          adId={ad.id}
-                          sellerId={ad.userId}
-                          adIsActive={ad.isActive}
-                          initialSummary={ad.biddingSummary ?? null}
-                        />
-                      </div>
-                    )}
 
                     <div className="prose prose-sm md:prose-base dark:prose-invert max-w-none mb-8 whitespace-pre-wrap">
                       <h3 className="text-lg font-semibold mb-2">Description</h3>
@@ -209,43 +202,54 @@ export function AdDetailsModal({ id, slug, onClose }: AdDetailsModalProps) {
                         </div>
                       </div>
 
-                      {/* Action Buttons */}
-                      <div className="space-y-3 pt-4 border-t">
-                        {/* Order button — visible to non-owners only */}
-                        {canOrder && (
-                          <Button
-                            id="place-order-btn"
-                            className="w-full bg-brand text-brand-foreground hover:bg-brand/90"
-                            onClick={() => setIsOrderOpen(true)}
-                          >
-                            Order
-                          </Button>
-                        )}
+                      {isBidAd && (
+                        <AdBidPanel
+                          adId={ad.id}
+                          sellerId={ad.userId}
+                          adIsActive={ad.isActive}
+                          initialSummary={ad.biddingSummary ?? null}
+                        />
+                      )}
 
-                        {/* Edit / Delete buttons — visible to owner and/or admin */}
-                        {(showEdit || showDelete) && (
-                          <div className="flex gap-3">
-                            {showEdit && (
-                              <Button
-                                variant="outline"
-                                className="flex-1"
-                                onClick={() => setIsEditOpen(true)}
-                              >
-                                Edit details
-                              </Button>
-                            )}
-                            {showDelete && (
-                              <Button
-                                variant="destructive"
-                                className={showEdit ? "flex-1" : "w-full"}
-                                onClick={() => setIsDeleteDialogOpen(true)}
-                              >
-                                Delete advertisement
-                              </Button>
-                            )}
-                          </div>
-                        )}
-                      </div>
+                      {/* Action Buttons */}
+                      {(canOrder || showEdit || showDelete) && (
+                        <div className="space-y-3 pt-4 border-t">
+                          {/* Order button — visible to non-owners only */}
+                          {canOrder && (
+                            <Button
+                              id="place-order-btn"
+                              className="w-full bg-brand text-brand-foreground hover:bg-brand/90"
+                              onClick={() => setIsOrderOpen(true)}
+                            >
+                              Order
+                            </Button>
+                          )}
+
+                          {/* Edit / Delete buttons — visible to owner and/or admin */}
+                          {(showEdit || showDelete) && (
+                            <div className="flex gap-3">
+                              {showEdit && (
+                                <Button
+                                  variant="outline"
+                                  className="flex-1"
+                                  onClick={() => setIsEditOpen(true)}
+                                >
+                                  Edit details
+                                </Button>
+                              )}
+                              {showDelete && (
+                                <Button
+                                  variant="destructive"
+                                  className={showEdit ? "flex-1" : "w-full"}
+                                  onClick={() => setIsDeleteDialogOpen(true)}
+                                >
+                                  Delete advertisement
+                                </Button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>

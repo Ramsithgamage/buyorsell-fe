@@ -380,7 +380,9 @@ export function SellerAdBidsDialog({ ad, onClose }: SellerAdBidsDialogProps) {
                   <div>
                     <span className="text-xs text-muted-foreground">Min Bid: </span>
                     <span className="font-semibold tabular-nums">
-                      LKR {formatLkr(summary.minPrice)}
+                      {summary.minPrice
+                        ? `LKR ${formatLkr(summary.minPrice)}`
+                        : "No minimum"}
                     </span>
                   </div>
                   <div>

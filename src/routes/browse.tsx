@@ -34,8 +34,9 @@ export const Route = createFileRoute("/browse")({
 type Cat = { id: number; name: string; slug: string; parentId: number | null; children?: Sub[] };
 type Sub = { id: number; name: string; slug: string; parentId: number | null };
 type Listing = {
-  id: number; title: string; description: string; price: number;
+  id: number; title: string; description: string; price: number | null;
   userId: number; categoryId: number; images: string[]; updatedAt: string;
+  biddingEnabled?: boolean; isSold?: boolean;
   user?: { firstName: string; lastName: string };
 };
 
@@ -236,9 +237,18 @@ function Browse() {
                     </div>
 
                     <div className="mt-3 flex items-center justify-between">
-                      <span className="text-lg font-semibold text-brand">
-                        LKR {Number(l.price).toLocaleString()}
-                      </span>
+                      {l.price != null ? (
+                        <span className="text-lg font-semibold text-brand">
+                          LKR {Number(l.price).toLocaleString()}
+                        </span>
+                      ) : (
+                        <Badge
+                          variant="outline"
+                          className="border-brand/30 bg-brand/10 text-brand"
+                        >
+                          {l.isSold ? "Sold" : "Open for bids"}
+                        </Badge>
+                      )}
                     </div>
                   </div>
                 </article>

@@ -13,6 +13,7 @@ import {
   formatStaticDateTime,
   generateIdempotencyKey,
   isValidMoney,
+  toCents,
 } from "@/lib/bidding";
 import { useProfile } from "@/hooks/use-profile";
 import { Badge } from "@/components/ui/badge";
@@ -137,11 +138,11 @@ export function AdBidPanel({
     setErrorMessage(null);
 
     const trimmedAmount = amount.trim();
-    if (!trimmedAmount || !isValidMoney(trimmedAmount)) {
-      setErrorMessage("Enter a valid bid amount with up to 2 decimal places.");
+    if (!trimmedAmount || !isValidMoney(trimmedAmount) || toCents(trimmedAmount) <= 0n) {
+      setErrorMessage("Enter a valid positive bid amount with up to 2 decimal places.");
       return;
     }
-    if (compareMoney(trimmedAmount, summary.minPrice) < 0) {
+    if (summary.minPrice && compareMoney(trimmedAmount, summary.minPrice) < 0) {
       setErrorMessage(
         `Bid must be at least the minimum price of LKR ${formatLkr(summary.minPrice)}.`,
       );
@@ -199,7 +200,9 @@ export function AdBidPanel({
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 rounded-lg bg-muted/40 p-3 text-sm">
         <div>
           <p className="text-xs text-muted-foreground">Minimum Bid</p>
-          <p className="font-semibold tabular-nums">LKR {formatLkr(summary.minPrice)}</p>
+          <p className="font-semibold tabular-nums">
+            {summary.minPrice ? `LKR ${formatLkr(summary.minPrice)}` : "No minimum"}
+          </p>
         </div>
         <div>
           <p className="text-xs text-muted-foreground">Highest Bid</p>
@@ -307,8 +310,8 @@ export function AdBidPanel({
               id={`bid-amount-${adId}`}
               type="number"
               step="0.01"
-              min={summary.minimumNextBid ?? summary.minPrice}
-              placeholder={summary.minimumNextBid ?? summary.minPrice}
+              min={summary.minimumNextBid ?? summary.minPrice ?? "0.01"}
+              placeholder={summary.minimumNextBid ?? summary.minPrice ?? "0.01"}
               value={amount}
               onChange={(e) => {
                 resetIdempotencyKey();

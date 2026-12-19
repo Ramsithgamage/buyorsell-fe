@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -34,7 +34,7 @@ import { Switch } from "@/components/ui/switch";
 const editSchema = z.object({
   title: z.string().min(3, "Title must be at least 3 characters").max(100),
   description: z.string().min(10, "Description must be at least 10 characters"),
-  price: z.coerce.number().positive("Price must be positive"),
+  price: z.string(),
   biddingEnabled: z.boolean(),
   bidMinPrice: z.string(),
   bidExpiresAt: z.string(),
@@ -47,7 +47,7 @@ interface AdEditModalProps {
     id: number;
     title: string;
     description: string;
-    price: number;
+    price: number | null;
     biddingEnabled?: boolean;
     biddingSummary?: BiddingSummary | null;
   };
@@ -58,6 +58,7 @@ interface AdEditModalProps {
 
 export function AdEditModal({ ad, isOpen, onOpenChange, onSuccess }: AdEditModalProps) {
   const queryClient = useQueryClient();
+  const [minPriceCustomized, setMinPriceCustomized] = useState(false);
 
   const { data: fetchedSummary } = useQuery<BiddingSummary>({
     queryKey: ["bidding", ad.id],
@@ -73,12 +74,14 @@ export function AdEditModal({ ad, isOpen, onOpenChange, onSuccess }: AdEditModal
     summary && (summary.status !== "OPEN" || summary.bidCount > 0),
   );
 
+  const initialPriceStr = ad.price != null ? String(ad.price) : "";
+
   const form = useForm<EditFormValues>({
     resolver: zodResolver(editSchema),
     defaultValues: {
       title: ad.title,
       description: ad.description,
-      price: ad.price,
+      price: initialPriceStr,
       biddingEnabled: alreadyEnabled,
       bidMinPrice: summary?.minPrice ?? "",
       bidExpiresAt: toDatetimeLocalValue(summary?.expiresAt),
@@ -87,10 +90,12 @@ export function AdEditModal({ ad, isOpen, onOpenChange, onSuccess }: AdEditModal
 
   useEffect(() => {
     if (!isOpen) return;
+    const priceStr = ad.price != null ? String(ad.price) : "";
+    setMinPriceCustomized(alreadyEnabled);
     form.reset({
       title: ad.title,
       description: ad.description,
-      price: ad.price,
+      price: priceStr,
       biddingEnabled: alreadyEnabled,
       bidMinPrice: summary?.minPrice ?? "",
       bidExpiresAt: toDatetimeLocalValue(summary?.expiresAt),
@@ -111,9 +116,23 @@ export function AdEditModal({ ad, isOpen, onOpenChange, onSuccess }: AdEditModal
 
   const mutation = useMutation({
     mutationFn: async (values: EditFormValues) => {
-      const priceCents = toCents(Number(values.price).toFixed(2));
+      const trimmedPrice = values.price.trim();
+      if (!values.biddingEnabled && !trimmedPrice) {
+        throw new Error("Price is required when bidding is not enabled.");
+      }
 
-      if (configLocked && summary) {
+      let parsedPrice: number | null = null;
+      let priceCents: bigint | null = null;
+      if (trimmedPrice) {
+        const numeric = Number(trimmedPrice);
+        if (!Number.isFinite(numeric) || numeric <= 0) {
+          throw new Error("Price must be greater than 0.");
+        }
+        parsedPrice = numeric;
+        priceCents = toCents(numeric.toFixed(2));
+      }
+
+      if (configLocked && summary?.minPrice && priceCents !== null) {
         if (priceCents < toCents(summary.minPrice)) {
           throw new Error(
             `Price cannot be lower than the bidding minimum price (LKR ${summary.minPrice}).`,
@@ -123,18 +142,27 @@ export function AdEditModal({ ad, isOpen, onOpenChange, onSuccess }: AdEditModal
 
       const initialExpiresLocal = toDatetimeLocalValue(summary?.expiresAt);
       let shouldUpdateBidding = false;
-      let biddingPayload: { minPrice: string; expiresAt: string | null } | null = null;
+      let biddingPayload: {
+        minPrice: string | null;
+        expiresAt: string | null;
+      } | null = null;
 
       if (values.biddingEnabled && !configLocked) {
         const trimmedMin = values.bidMinPrice.trim();
-        if (!trimmedMin || !isValidMoney(trimmedMin) || toCents(trimmedMin) <= 0n) {
-          throw new Error(
-            "Minimum bid price must be a positive amount with up to 2 decimals.",
-          );
-        }
-        const minCents = toCents(trimmedMin);
-        if (minCents > priceCents) {
-          throw new Error("Minimum bid price cannot exceed the listing price.");
+        let nextMinPrice: string | null = null;
+        let nextMinCents: bigint | null = null;
+
+        if (trimmedMin) {
+          if (!isValidMoney(trimmedMin) || toCents(trimmedMin) <= 0n) {
+            throw new Error(
+              "Minimum bid price must be a positive amount with up to 2 decimals.",
+            );
+          }
+          nextMinCents = toCents(trimmedMin);
+          if (priceCents !== null && nextMinCents > priceCents) {
+            throw new Error("Minimum bid price cannot exceed the listing price.");
+          }
+          nextMinPrice = trimmedMin;
         }
 
         let expiresIso: string | null = null;
@@ -146,12 +174,13 @@ export function AdEditModal({ ad, isOpen, onOpenChange, onSuccess }: AdEditModal
           expiresIso = expDate.toISOString();
         }
 
-        const minChanged = !summary || minCents !== toCents(summary.minPrice);
+        const prevMinCents = summary?.minPrice ? toCents(summary.minPrice) : null;
+        const minChanged = !summary || prevMinCents !== nextMinCents;
         const expChanged = values.bidExpiresAt.trim() !== initialExpiresLocal;
         shouldUpdateBidding = !alreadyEnabled || minChanged || expChanged;
 
         if (shouldUpdateBidding) {
-          biddingPayload = { minPrice: trimmedMin, expiresAt: expiresIso };
+          biddingPayload = { minPrice: nextMinPrice, expiresAt: expiresIso };
         }
       }
 
@@ -161,7 +190,7 @@ export function AdEditModal({ ad, isOpen, onOpenChange, onSuccess }: AdEditModal
           body: JSON.stringify({
             title: values.title,
             description: values.description,
-            price: values.price,
+            price: parsedPrice,
           }),
         });
 
@@ -175,8 +204,12 @@ export function AdEditModal({ ad, isOpen, onOpenChange, onSuccess }: AdEditModal
         return patchAd();
       }
 
-      const currentPriceCents = toCents(Number(ad.price).toFixed(2));
-      if (alreadyEnabled && toCents(biddingPayload.minPrice) <= currentPriceCents) {
+      const putFirst =
+        ad.price == null ||
+        biddingPayload.minPrice === null ||
+        toCents(biddingPayload.minPrice) <= toCents(Number(ad.price).toFixed(2));
+
+      if (putFirst) {
         await putBidding();
         return patchAd();
       }
@@ -188,6 +221,8 @@ export function AdEditModal({ ad, isOpen, onOpenChange, onSuccess }: AdEditModal
     onSuccess: () => {
       toast.success("Advertisement updated successfully");
       queryClient.invalidateQueries({ queryKey: ["listings"] });
+      queryClient.invalidateQueries({ queryKey: ["home-listings"] });
+      queryClient.invalidateQueries({ queryKey: ["wishlist"] });
       queryClient.invalidateQueries({ queryKey: ["advertisement"] });
       queryClient.invalidateQueries({ queryKey: ["bidding", ad.id] });
       queryClient.invalidateQueries({ queryKey: ["dashboard-my-ads"] });
@@ -242,9 +277,30 @@ export function AdEditModal({ ad, isOpen, onOpenChange, onSuccess }: AdEditModal
               name="price"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Price (LKR)</FormLabel>
+                  <FormLabel>
+                    Price (LKR){" "}
+                    {biddingEnabled && (
+                      <span className="text-xs font-normal text-muted-foreground">
+                        (optional)
+                      </span>
+                    )}
+                  </FormLabel>
                   <FormControl>
-                    <Input type="number" step="0.01" min="0.01" placeholder="0.00" {...field} />
+                    <Input
+                      type="number"
+                      step="0.01"
+                      min="0.01"
+                      placeholder={
+                        biddingEnabled ? "Leave empty to hide price" : "0.00"
+                      }
+                      {...field}
+                      onChange={(e) => {
+                        field.onChange(e);
+                        if (!minPriceCustomized && !configLocked) {
+                          form.setValue("bidMinPrice", e.target.value);
+                        }
+                      }}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -273,7 +329,12 @@ export function AdEditModal({ ad, isOpen, onOpenChange, onSuccess }: AdEditModal
                     <FormControl>
                       <Switch
                         checked={field.value}
-                        onCheckedChange={field.onChange}
+                        onCheckedChange={(checked) => {
+                          field.onChange(checked);
+                          if (checked && !minPriceCustomized && !configLocked) {
+                            form.setValue("bidMinPrice", form.getValues("price"));
+                          }
+                        }}
                         disabled={alreadyEnabled}
                       />
                     </FormControl>
@@ -288,15 +349,24 @@ export function AdEditModal({ ad, isOpen, onOpenChange, onSuccess }: AdEditModal
                     name="bidMinPrice"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Minimum Bid (LKR)</FormLabel>
+                        <FormLabel>
+                          Minimum Bid (LKR){" "}
+                          <span className="text-xs font-normal text-muted-foreground">
+                            (optional)
+                          </span>
+                        </FormLabel>
                         <FormControl>
                           <Input
                             type="number"
                             step="0.01"
                             min="0.01"
-                            placeholder="0.00"
+                            placeholder="No minimum"
                             disabled={configLocked}
                             {...field}
+                            onChange={(e) => {
+                              setMinPriceCustomized(true);
+                              field.onChange(e);
+                            }}
                           />
                         </FormControl>
                         <FormMessage />

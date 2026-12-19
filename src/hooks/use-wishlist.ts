@@ -6,7 +6,8 @@ export type WishlistAd = {
   title: string;
   slug: string;
   description: string;
-  price: number;
+  price: number | null;
+  isSold?: boolean;
   userId: number;
   categoryId: number;
   images: string[];

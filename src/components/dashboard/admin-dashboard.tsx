@@ -60,7 +60,7 @@ interface PaginatedUsers {
 interface Ad {
   id: number;
   title: string;
-  price: number;
+  price: number | null;
   isActive: boolean;
   createdAt: string;
 }
@@ -329,7 +329,12 @@ export function AdminDashboard({ user }: AdminDashboardProps) {
     {
       key: "price",
       label: "Price (LKR)",
-      render: (row) => <span className="tabular-nums">{Number(row.price).toLocaleString()}</span>,
+      render: (row) =>
+        row.price != null ? (
+          <span className="tabular-nums">{Number(row.price).toLocaleString()}</span>
+        ) : (
+          <span className="text-xs text-muted-foreground">Open for bids</span>
+        ),
     },
     {
       key: "isActive",

@@ -136,28 +136,21 @@ function ListingDetail() {
                     <span>Listed on: {new Date(ad.createdAt || ad.updatedAt).toLocaleDateString()}</span>
                   </div>
                 </div>
-                <div className="mt-6 mb-8 flex items-center gap-3 flex-wrap">
-                  <span className="text-4xl font-bold text-brand">
-                    LKR {Number(ad.price).toLocaleString()}
-                  </span>
-                  {ad.isSold && (
-                    <Badge className="bg-emerald-600 text-white hover:bg-emerald-600">
-                      Sold
-                    </Badge>
-                  )}
-                </div>
+                {(ad.price != null || ad.isSold) && (
+                  <div className="mt-6 mb-8 flex items-center gap-3 flex-wrap">
+                    {ad.price != null && (
+                      <span className="text-4xl font-bold text-brand">
+                        LKR {Number(ad.price).toLocaleString()}
+                      </span>
+                    )}
+                    {ad.isSold && (
+                      <Badge className="bg-emerald-600 text-white hover:bg-emerald-600">
+                        Sold
+                      </Badge>
+                    )}
+                  </div>
+                )}
               </div>
-
-              {(ad.biddingEnabled || ad.biddingSummary) && (
-                <div className="mb-8">
-                  <AdBidPanel
-                    adId={ad.id}
-                    sellerId={ad.userId}
-                    adIsActive={ad.isActive}
-                    initialSummary={ad.biddingSummary ?? null}
-                  />
-                </div>
-              )}
 
               <div className="prose prose-sm md:prose-base dark:prose-invert max-w-none mb-8 whitespace-pre-wrap">
                 <h3 className="text-lg font-semibold mb-3 border-b pb-2">Description</h3>
@@ -174,6 +167,15 @@ function ListingDetail() {
                     <p className="text-sm text-muted-foreground">Seller on Buy Or Sell</p>
                   </div>
                 </div>
+
+                {(ad.biddingEnabled || ad.biddingSummary) && (
+                  <AdBidPanel
+                    adId={ad.id}
+                    sellerId={ad.userId}
+                    adIsActive={ad.isActive}
+                    initialSummary={ad.biddingSummary ?? null}
+                  />
+                )}
 
                 {(showEdit || showDelete) && (
                   <div className="flex flex-col sm:flex-row gap-3 pt-4 border-t">

@@ -19,7 +19,7 @@ export interface PageMeta {
 export interface BiddingSummary {
   adId: number;
   status: BiddingStatus;
-  minPrice: string;
+  minPrice: string | null;
   expiresAt: string | null;
   decisionEndsAt: string | null;
   bidCount: number;

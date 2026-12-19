@@ -45,8 +45,9 @@ type Category = { id: number; name: string; slug: string; icon: string | null };
 type Listing = {
   id: number;
   title: string;
-  price: number;
+  price: number | null;
   images: string[];
+  isSold?: boolean;
 };
 
 function useCountdown(seconds: number) {
@@ -61,7 +62,19 @@ function useCountdown(seconds: number) {
   return [h, m, s];
 }
 
-function Price({ value }: { value: number }) {
+function Price({ value, isSold }: { value: number | null; isSold?: boolean }) {
+  if (value == null) {
+    return (
+      <div className="mt-1">
+        <Badge
+          variant="outline"
+          className="border-brand/30 bg-brand/10 text-brand text-xs"
+        >
+          {isSold ? "Sold" : "Open for bids"}
+        </Badge>
+      </div>
+    );
+  }
   return <div className="mt-1 font-semibold text-brand">LKR {Number(value).toLocaleString()}</div>;
 }
 
@@ -88,7 +101,7 @@ function ProductCard({ l }: { l: Listing }) {
       </div>
       <div className="p-3">
         <div className="line-clamp-2 min-h-10 text-sm">{l.title}</div>
-        <Price value={l.price} />
+        <Price value={l.price} isSold={l.isSold} />
       </div>
     </Link>
   );

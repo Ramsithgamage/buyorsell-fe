@@ -60,8 +60,23 @@ function PostAd() {
   const [images, setImages] = useState<File[]>([]);
   const [biddingEnabled, setBiddingEnabled] = useState(false);
   const [bidMinPrice, setBidMinPrice] = useState("");
+  const [minPriceCustomized, setMinPriceCustomized] = useState(false);
   const [bidExpiresAt, setBidExpiresAt] = useState("");
   const [loading, setLoading] = useState(false);
+
+  const handlePriceChange = (nextPrice: string) => {
+    setPrice(nextPrice);
+    if (!minPriceCustomized) {
+      setBidMinPrice(nextPrice);
+    }
+  };
+
+  const handleBiddingToggle = (checked: boolean) => {
+    setBiddingEnabled(checked);
+    if (checked && !minPriceCustomized) {
+      setBidMinPrice(price);
+    }
+  };
 
   const { data: categories } = useQuery({
     queryKey: ["cats"],
@@ -88,23 +103,33 @@ function PostAd() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title || !description || !price || !categoryId) {
+    const trimmedPrice = price.trim();
+    if (!title || !description || !categoryId || (!biddingEnabled && !trimmedPrice)) {
       return toast.error("Please fill in all required fields");
     }
 
-    const numericPrice = Number(price);
-    if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
-      return toast.error("Price must be greater than 0");
+    let numericPrice: number | null = null;
+    if (trimmedPrice) {
+      const parsed = Number(trimmedPrice);
+      if (!Number.isFinite(parsed) || parsed <= 0) {
+        return toast.error("Price must be greater than 0");
+      }
+      numericPrice = parsed;
     }
 
     let parsedExpiresIso: string | undefined;
+    const trimmedMin = bidMinPrice.trim();
     if (biddingEnabled) {
-      const trimmedMin = bidMinPrice.trim();
-      if (!trimmedMin || !isValidMoney(trimmedMin) || toCents(trimmedMin) <= 0n) {
-        return toast.error("Minimum bid price must be a positive amount with up to 2 decimals");
-      }
-      if (toCents(trimmedMin) > toCents(numericPrice.toFixed(2))) {
-        return toast.error("Minimum bid price cannot exceed the listing price");
+      if (trimmedMin) {
+        if (!isValidMoney(trimmedMin) || toCents(trimmedMin) <= 0n) {
+          return toast.error("Minimum bid price must be a positive amount with up to 2 decimals");
+        }
+        if (
+          numericPrice !== null &&
+          toCents(trimmedMin) > toCents(numericPrice.toFixed(2))
+        ) {
+          return toast.error("Minimum bid price cannot exceed the listing price");
+        }
       }
       if (bidExpiresAt.trim()) {
         const expDate = new Date(bidExpiresAt);
@@ -120,12 +145,16 @@ function PostAd() {
       const formData = new FormData();
       formData.append("title", title);
       formData.append("description", description);
-      formData.append("price", price.toString());
+      if (trimmedPrice) {
+        formData.append("price", trimmedPrice);
+      }
       formData.append("categoryId", categoryId);
 
       if (biddingEnabled) {
         formData.append("biddingEnabled", "true");
-        formData.append("bidMinPrice", bidMinPrice.trim());
+        if (trimmedMin) {
+          formData.append("bidMinPrice", trimmedMin);
+        }
         if (parsedExpiresIso) {
           formData.append("bidExpiresAt", parsedExpiresIso);
         }
@@ -205,16 +234,23 @@ function PostAd() {
               </CardHeader>
               <CardContent className="space-y-4 sm:flex sm:space-x-4 sm:space-y-0">
                 <div className="space-y-2 flex-1">
-                  <Label htmlFor="price">Price (LKR) <span className="text-red-500">*</span></Label>
+                  <Label htmlFor="price">
+                    Price (LKR){" "}
+                    {biddingEnabled ? (
+                      <span className="text-xs font-normal text-muted-foreground">(optional)</span>
+                    ) : (
+                      <span className="text-red-500">*</span>
+                    )}
+                  </Label>
                   <Input 
                     id="price" 
                     type="number" 
-                    min="0"
+                    min="0.01"
                     step="0.01"
-                    placeholder="0.00" 
+                    placeholder={biddingEnabled ? "Leave empty to hide price" : "0.00"} 
                     value={price} 
-                    onChange={(e) => setPrice(e.target.value)} 
-                    required 
+                    onChange={(e) => handlePriceChange(e.target.value)} 
+                    required={!biddingEnabled} 
                   />
                 </div>
                 <div className="space-y-2 flex-1">
@@ -264,7 +300,7 @@ function PostAd() {
                   <Switch
                     id="bidding-enabled"
                     checked={biddingEnabled}
-                    onCheckedChange={setBiddingEnabled}
+                    onCheckedChange={handleBiddingToggle}
                   />
                 </div>
               </CardHeader>
@@ -272,20 +308,23 @@ function PostAd() {
                 <CardContent className="grid gap-4 sm:grid-cols-2 border-t pt-4">
                   <div className="space-y-2">
                     <Label htmlFor="bid-min-price">
-                      Minimum Bid Price (LKR) <span className="text-red-500">*</span>
+                      Minimum Bid Price (LKR){" "}
+                      <span className="text-xs font-normal text-muted-foreground">(optional)</span>
                     </Label>
                     <Input
                       id="bid-min-price"
                       type="number"
                       min="0.01"
                       step="0.01"
-                      placeholder="0.00"
+                      placeholder="Leave empty for no minimum"
                       value={bidMinPrice}
-                      onChange={(e) => setBidMinPrice(e.target.value)}
-                      required={biddingEnabled}
+                      onChange={(e) => {
+                        setMinPriceCustomized(true);
+                        setBidMinPrice(e.target.value);
+                      }}
                     />
                     <p className="text-xs text-muted-foreground">
-                      Must be greater than 0 and at most the listing price.
+                      Auto-filled from Price until edited. Leave empty for no minimum bid.
                     </p>
                   </div>
                   <div className="space-y-2">
