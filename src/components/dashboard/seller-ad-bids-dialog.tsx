@@ -386,6 +386,12 @@ export function SellerAdBidsDialog({ ad, onClose }: SellerAdBidsDialogProps) {
                     </span>
                   </div>
                   <div>
+                    <span className="text-xs text-muted-foreground">Bid Gap: </span>
+                    <span className="font-semibold tabular-nums">
+                      LKR {formatLkr(summary.minIncrement ?? "1.00")}
+                    </span>
+                  </div>
+                  <div>
                     <span className="text-xs text-muted-foreground">Highest Pending: </span>
                     <span className="font-semibold tabular-nums">
                       {summary.highestAmount

@@ -7,6 +7,7 @@ import { Gavel } from "lucide-react";
 import { api } from "@/lib/api";
 import {
   type BiddingSummary,
+  DEFAULT_BID_MIN_INCREMENT,
   isValidMoney,
   toCents,
   toDatetimeLocalValue,
@@ -37,6 +38,7 @@ const editSchema = z.object({
   price: z.string(),
   biddingEnabled: z.boolean(),
   bidMinPrice: z.string(),
+  bidMinIncrement: z.string(),
   bidExpiresAt: z.string(),
 });
 
@@ -84,6 +86,7 @@ export function AdEditModal({ ad, isOpen, onOpenChange, onSuccess }: AdEditModal
       price: initialPriceStr,
       biddingEnabled: alreadyEnabled,
       bidMinPrice: summary?.minPrice ?? "",
+      bidMinIncrement: summary?.minIncrement ?? "",
       bidExpiresAt: toDatetimeLocalValue(summary?.expiresAt),
     },
   });
@@ -98,6 +101,7 @@ export function AdEditModal({ ad, isOpen, onOpenChange, onSuccess }: AdEditModal
       price: priceStr,
       biddingEnabled: alreadyEnabled,
       bidMinPrice: summary?.minPrice ?? "",
+      bidMinIncrement: summary?.minIncrement ?? "",
       bidExpiresAt: toDatetimeLocalValue(summary?.expiresAt),
     });
   }, [
@@ -108,6 +112,7 @@ export function AdEditModal({ ad, isOpen, onOpenChange, onSuccess }: AdEditModal
     ad.price,
     alreadyEnabled,
     summary?.minPrice,
+    summary?.minIncrement,
     summary?.expiresAt,
     form,
   ]);
@@ -132,10 +137,19 @@ export function AdEditModal({ ad, isOpen, onOpenChange, onSuccess }: AdEditModal
         priceCents = toCents(numeric.toFixed(2));
       }
 
-      if (configLocked && summary?.minPrice && priceCents !== null) {
-        if (priceCents < toCents(summary.minPrice)) {
+      if (configLocked && summary && priceCents !== null) {
+        if (summary.minPrice && priceCents < toCents(summary.minPrice)) {
           throw new Error(
             `Price cannot be lower than the bidding minimum price (LKR ${summary.minPrice}).`,
+          );
+        }
+        if (
+          !summary.minPrice &&
+          summary.minIncrement &&
+          priceCents < toCents(summary.minIncrement)
+        ) {
+          throw new Error(
+            `Price cannot be lower than the bid gap (LKR ${summary.minIncrement}).`,
           );
         }
       }
@@ -144,6 +158,7 @@ export function AdEditModal({ ad, isOpen, onOpenChange, onSuccess }: AdEditModal
       let shouldUpdateBidding = false;
       let biddingPayload: {
         minPrice: string | null;
+        minIncrement: string;
         expiresAt: string | null;
       } | null = null;
 
@@ -165,6 +180,21 @@ export function AdEditModal({ ad, isOpen, onOpenChange, onSuccess }: AdEditModal
           nextMinPrice = trimmedMin;
         }
 
+        const effectiveInc =
+          values.bidMinIncrement.trim() || DEFAULT_BID_MIN_INCREMENT;
+        if (!isValidMoney(effectiveInc) || toCents(effectiveInc) <= 0n) {
+          throw new Error(
+            "Bid gap must be a positive amount (at least 0.01) with up to 2 decimals.",
+          );
+        }
+        const incCents = toCents(effectiveInc);
+        if (nextMinCents !== null && incCents > nextMinCents) {
+          throw new Error("Bid gap cannot exceed the minimum bid price.");
+        }
+        if (nextMinCents === null && priceCents !== null && incCents > priceCents) {
+          throw new Error("Bid gap cannot exceed the listing price.");
+        }
+
         let expiresIso: string | null = null;
         if (values.bidExpiresAt.trim()) {
           const expDate = new Date(values.bidExpiresAt);
@@ -175,12 +205,21 @@ export function AdEditModal({ ad, isOpen, onOpenChange, onSuccess }: AdEditModal
         }
 
         const prevMinCents = summary?.minPrice ? toCents(summary.minPrice) : null;
+        const prevIncCents = summary?.minIncrement
+          ? toCents(summary.minIncrement)
+          : null;
         const minChanged = !summary || prevMinCents !== nextMinCents;
+        const incChanged = !summary || prevIncCents !== incCents;
         const expChanged = values.bidExpiresAt.trim() !== initialExpiresLocal;
-        shouldUpdateBidding = !alreadyEnabled || minChanged || expChanged;
+        shouldUpdateBidding =
+          !alreadyEnabled || minChanged || incChanged || expChanged;
 
         if (shouldUpdateBidding) {
-          biddingPayload = { minPrice: nextMinPrice, expiresAt: expiresIso };
+          biddingPayload = {
+            minPrice: nextMinPrice,
+            minIncrement: effectiveInc,
+            expiresAt: expiresIso,
+          };
         }
       }
 
@@ -204,10 +243,13 @@ export function AdEditModal({ ad, isOpen, onOpenChange, onSuccess }: AdEditModal
         return patchAd();
       }
 
+      const oldPriceCents =
+        ad.price != null ? toCents(Number(ad.price).toFixed(2)) : null;
       const putFirst =
-        ad.price == null ||
-        biddingPayload.minPrice === null ||
-        toCents(biddingPayload.minPrice) <= toCents(Number(ad.price).toFixed(2));
+        oldPriceCents === null ||
+        (biddingPayload.minPrice !== null
+          ? toCents(biddingPayload.minPrice) <= oldPriceCents
+          : toCents(biddingPayload.minIncrement) <= oldPriceCents);
 
       if (putFirst) {
         await putBidding();
@@ -322,7 +364,7 @@ export function AdEditModal({ ad, isOpen, onOpenChange, onSuccess }: AdEditModal
                         {alreadyEnabled
                           ? configLocked
                             ? "Bidding configuration is locked because bids exist or bidding has ended."
-                            : "Update minimum bid or expiry while no bids have been placed."
+                            : "Update minimum bid, bid gap, or expiry while no bids have been placed."
                           : "Allow buyers to place ascending bids on this listing."}
                       </p>
                     </div>
@@ -375,9 +417,34 @@ export function AdEditModal({ ad, isOpen, onOpenChange, onSuccess }: AdEditModal
                   />
                   <FormField
                     control={form.control}
-                    name="bidExpiresAt"
+                    name="bidMinIncrement"
                     render={({ field }) => (
                       <FormItem>
+                        <FormLabel>
+                          Bid Gap (LKR){" "}
+                          <span className="text-xs font-normal text-muted-foreground">
+                            (optional)
+                          </span>
+                        </FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            step="0.01"
+                            min="0.01"
+                            placeholder="1.00 (default)"
+                            disabled={configLocked}
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="bidExpiresAt"
+                    render={({ field }) => (
+                      <FormItem className="sm:col-span-2">
                         <FormLabel>Expiry (optional)</FormLabel>
                         <FormControl>
                           <Input

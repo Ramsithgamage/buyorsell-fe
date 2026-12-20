@@ -16,10 +16,13 @@ export interface PageMeta {
   currentPage: number;
 }
 
+export const DEFAULT_BID_MIN_INCREMENT = "1.00";
+
 export interface BiddingSummary {
   adId: number;
   status: BiddingStatus;
   minPrice: string | null;
+  minIncrement: string;
   expiresAt: string | null;
   decisionEndsAt: string | null;
   bidCount: number;

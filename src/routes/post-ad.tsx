@@ -4,7 +4,11 @@ import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { UploadCloud, X, Gavel } from "lucide-react";
 import { api } from "@/lib/api";
-import { isValidMoney, toCents } from "@/lib/bidding";
+import {
+  DEFAULT_BID_MIN_INCREMENT,
+  isValidMoney,
+  toCents,
+} from "@/lib/bidding";
 import { SiteHeader } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -61,6 +65,7 @@ function PostAd() {
   const [biddingEnabled, setBiddingEnabled] = useState(false);
   const [bidMinPrice, setBidMinPrice] = useState("");
   const [minPriceCustomized, setMinPriceCustomized] = useState(false);
+  const [bidMinIncrement, setBidMinIncrement] = useState("");
   const [bidExpiresAt, setBidExpiresAt] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -119,6 +124,7 @@ function PostAd() {
 
     let parsedExpiresIso: string | undefined;
     const trimmedMin = bidMinPrice.trim();
+    const trimmedInc = bidMinIncrement.trim();
     if (biddingEnabled) {
       if (trimmedMin) {
         if (!isValidMoney(trimmedMin) || toCents(trimmedMin) <= 0n) {
@@ -131,6 +137,22 @@ function PostAd() {
           return toast.error("Minimum bid price cannot exceed the listing price");
         }
       }
+
+      const effectiveInc = trimmedInc || DEFAULT_BID_MIN_INCREMENT;
+      if (!isValidMoney(effectiveInc) || toCents(effectiveInc) <= 0n) {
+        return toast.error("Bid gap must be a positive amount (at least 0.01) with up to 2 decimals");
+      }
+      if (trimmedMin && toCents(effectiveInc) > toCents(trimmedMin)) {
+        return toast.error("Bid gap cannot exceed the minimum bid price");
+      }
+      if (
+        !trimmedMin &&
+        numericPrice !== null &&
+        toCents(effectiveInc) > toCents(numericPrice.toFixed(2))
+      ) {
+        return toast.error("Bid gap cannot exceed the listing price");
+      }
+
       if (bidExpiresAt.trim()) {
         const expDate = new Date(bidExpiresAt);
         if (Number.isNaN(expDate.getTime()) || expDate.getTime() <= Date.now()) {
@@ -154,6 +176,9 @@ function PostAd() {
         formData.append("biddingEnabled", "true");
         if (trimmedMin) {
           formData.append("bidMinPrice", trimmedMin);
+        }
+        if (trimmedInc) {
+          formData.append("bidMinIncrement", trimmedInc);
         }
         if (parsedExpiresIso) {
           formData.append("bidExpiresAt", parsedExpiresIso);
@@ -328,6 +353,24 @@ function PostAd() {
                     </p>
                   </div>
                   <div className="space-y-2">
+                    <Label htmlFor="bid-min-increment">
+                      Bid Gap (LKR){" "}
+                      <span className="text-xs font-normal text-muted-foreground">(optional)</span>
+                    </Label>
+                    <Input
+                      id="bid-min-increment"
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      placeholder="1.00 (default)"
+                      value={bidMinIncrement}
+                      onChange={(e) => setBidMinIncrement(e.target.value)}
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Minimum step above the highest bid (defaults to 1.00).
+                    </p>
+                  </div>
+                  <div className="space-y-2 sm:col-span-2">
                     <Label htmlFor="bid-expires-at">Bidding Expiry (optional)</Label>
                     <Input
                       id="bid-expires-at"

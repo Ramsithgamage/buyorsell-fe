@@ -142,12 +142,6 @@ export function AdBidPanel({
       setErrorMessage("Enter a valid positive bid amount with up to 2 decimal places.");
       return;
     }
-    if (summary.minPrice && compareMoney(trimmedAmount, summary.minPrice) < 0) {
-      setErrorMessage(
-        `Bid must be at least the minimum price of LKR ${formatLkr(summary.minPrice)}.`,
-      );
-      return;
-    }
     if (
       summary.minimumNextBid &&
       compareMoney(trimmedAmount, summary.minimumNextBid) < 0
@@ -310,8 +304,8 @@ export function AdBidPanel({
               id={`bid-amount-${adId}`}
               type="number"
               step="0.01"
-              min={summary.minimumNextBid ?? summary.minPrice ?? "0.01"}
-              placeholder={summary.minimumNextBid ?? summary.minPrice ?? "0.01"}
+              min={summary.minimumNextBid ?? "1.00"}
+              placeholder={summary.minimumNextBid ?? "1.00"}
               value={amount}
               onChange={(e) => {
                 resetIdempotencyKey();
