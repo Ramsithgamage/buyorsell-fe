@@ -36,7 +36,7 @@ interface PlacedOrder {
   quantity: number;
   address: string;
   status: OrderStatus;
-  agreedPrice: string | null;
+  price: string | null;
   bidId?: number | null;
   createdAt: string;
   updatedAt: string;
@@ -156,12 +156,12 @@ export function PurchaseHistoryDashboard({ subTab }: { subTab?: string }) {
       ),
     },
     {
-      key: "agreedPrice",
-      label: "Agreed Price (LKR)",
+      key: "price",
+      label: "Price (LKR)",
       render: (row) =>
-        row.agreedPrice ? (
+        row.price != null ? (
           <span className="tabular-nums text-sm font-medium">
-            {formatLkr(String(row.agreedPrice))}
+            {formatLkr(String(row.price))}
           </span>
         ) : (
           <span className="text-muted-foreground text-xs">—</span>
@@ -256,12 +256,12 @@ export function PurchaseHistoryDashboard({ subTab }: { subTab?: string }) {
       ),
     },
     {
-      key: "agreedPrice",
-      label: "Agreed Price (LKR)",
+      key: "price",
+      label: "Price (LKR)",
       render: (row) =>
-        row.agreedPrice ? (
+        row.price != null ? (
           <span className="tabular-nums text-sm font-medium">
-            {formatLkr(String(row.agreedPrice))}
+            {formatLkr(String(row.price))}
           </span>
         ) : (
           <span className="text-muted-foreground text-xs">—</span>

@@ -38,7 +38,7 @@ interface Order {
   address: string;
   message: string | null;
   status: "PENDING" | "SHIPPED" | "CANCELLED";
-  agreedPrice: string | null;
+  price: string | null;
   bidId?: number | null;
   createdAt: string;
   updatedAt: string;
@@ -149,12 +149,12 @@ function OrdersTable({
       ),
     },
     {
-      key: "agreedPrice",
-      label: "Agreed Price (LKR)",
+      key: "price",
+      label: "Price (LKR)",
       render: (row) =>
-        row.agreedPrice ? (
+        row.price != null ? (
           <span className="tabular-nums text-sm font-medium">
-            {formatLkr(String(row.agreedPrice))}
+            {formatLkr(String(row.price))}
           </span>
         ) : (
           <span className="text-muted-foreground text-xs">—</span>
