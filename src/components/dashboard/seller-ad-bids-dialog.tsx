@@ -6,6 +6,7 @@ import {
   Clock,
   Gavel,
   RefreshCw,
+  X,
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -16,6 +17,7 @@ import {
   type BiddingStatus,
   type BiddingSummary,
   type PaginatedSellerBids,
+  type RejectBidResponse,
   type SellerBid,
   biddingStatusLabel,
   formatLkr,
@@ -24,6 +26,8 @@ import {
 import { DataTable, type Column } from "@/components/dashboard/data-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
   DialogContent,
@@ -114,6 +118,8 @@ export function SellerAdBidsDialog({ ad, onClose }: SellerAdBidsDialogProps) {
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
   const [bidToAccept, setBidToAccept] = useState<SellerBid | null>(null);
+  const [bidToReject, setBidToReject] = useState<SellerBid | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
   const [confirmCloseOpen, setConfirmCloseOpen] = useState(false);
 
   const adId = ad?.id ?? null;
@@ -121,6 +127,8 @@ export function SellerAdBidsDialog({ ad, onClose }: SellerAdBidsDialogProps) {
   useEffect(() => {
     setPage(1);
     setBidToAccept(null);
+    setBidToReject(null);
+    setRejectReason("");
     setConfirmCloseOpen(false);
   }, [adId]);
 
@@ -167,17 +175,47 @@ export function SellerAdBidsDialog({ ad, onClose }: SellerAdBidsDialogProps) {
       api(`/bids/${bidId}/accept`, {
         method: "PATCH",
       }) as Promise<AcceptBidResponse>,
-    onSuccess: (res) => {
-      toast.success(`Bid accepted! Order #${res.orderId} has been created.`);
+    onSuccess: () => {
+      toast.success("Bid accepted! Order has been created.");
       setBidToAccept(null);
       queryClient.invalidateQueries({ queryKey: ["orders-received"] });
       queryClient.invalidateQueries({ queryKey: ["advertisement"] });
       queryClient.invalidateQueries({ queryKey: ["listings"] });
+      queryClient.invalidateQueries({ queryKey: ["home-listings"] });
+      queryClient.invalidateQueries({ queryKey: ["wishlist"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard-my-ads"] });
     },
     onError: (err: Error) => {
       toast.error(err.message || "Failed to accept bid.");
       setBidToAccept(null);
+    },
+    onSettled: () => {
+      refreshAll();
+    },
+  });
+
+  const rejectMutation = useMutation({
+    mutationFn: ({ bidId, reason }: { bidId: number; reason?: string }) =>
+      api(`/bids/${bidId}/reject`, {
+        method: "PATCH",
+        body: JSON.stringify(reason ? { reason } : {}),
+      }) as Promise<RejectBidResponse>,
+    onSuccess: (res) => {
+      toast.success(
+        res.biddingStatus === "CLOSED"
+          ? "Bid rejected. No pending bids remain, so bidding is now closed."
+          : "Bid rejected.",
+      );
+      setBidToReject(null);
+      setRejectReason("");
+      queryClient.invalidateQueries({ queryKey: ["advertisement"] });
+      queryClient.invalidateQueries({ queryKey: ["listings"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard-my-ads"] });
+    },
+    onError: (err: Error) => {
+      toast.error(err.message || "Failed to reject bid.");
+      setBidToReject(null);
+      setRejectReason("");
     },
     onSettled: () => {
       refreshAll();
@@ -278,16 +316,32 @@ export function SellerAdBidsDialog({ ad, onClose }: SellerAdBidsDialogProps) {
       render: (row) => {
         const bid = row as unknown as SellerBid;
         if (bid.status !== "PENDING" || !canDecide) return null;
+        const isBusy = acceptMutation.isPending || rejectMutation.isPending;
         return (
-          <Button
-            size="sm"
-            className="h-7 gap-1 bg-brand text-brand-foreground hover:bg-brand/90 text-xs"
-            disabled={acceptMutation.isPending}
-            onClick={() => setBidToAccept(bid)}
-          >
-            <Check className="h-3.5 w-3.5" />
-            Accept
-          </Button>
+          <div className="flex items-center gap-1.5">
+            <Button
+              size="sm"
+              className="h-7 gap-1 bg-brand text-brand-foreground hover:bg-brand/90 text-xs"
+              disabled={isBusy}
+              onClick={() => setBidToAccept(bid)}
+            >
+              <Check className="h-3.5 w-3.5" />
+              Accept
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 gap-1 border-destructive/30 text-destructive hover:bg-destructive/10 text-xs"
+              disabled={isBusy}
+              onClick={() => {
+                setRejectReason("");
+                setBidToReject(bid);
+              }}
+            >
+              <X className="h-3.5 w-3.5" />
+              Reject
+            </Button>
+          </div>
         );
       },
     },
@@ -296,6 +350,13 @@ export function SellerAdBidsDialog({ ad, onClose }: SellerAdBidsDialogProps) {
   const acceptBidderName = bidToAccept?.buyer
     ? `${bidToAccept.buyer.firstName} ${bidToAccept.buyer.lastName}`
     : "this bidder";
+
+  const rejectBidderName = bidToReject?.buyer
+    ? `${bidToReject.buyer.firstName} ${bidToReject.buyer.lastName}`
+    : "this bidder";
+
+  const willAutoCloseOnReject =
+    summary?.status === "ENDED" && (summary.bidCount ?? 0) <= 1;
 
   return (
     <>
@@ -309,7 +370,7 @@ export function SellerAdBidsDialog({ ad, onClose }: SellerAdBidsDialogProps) {
                   <span className="line-clamp-1">Bids — {ad?.title}</span>
                 </DialogTitle>
                 <DialogDescription className="mt-1">
-                  Review incoming bids, accept a pending bid to create an order, or close bidding.
+                  Review incoming bids, accept or reject pending bids, or close bidding.
                 </DialogDescription>
               </div>
               {summary && (
@@ -485,6 +546,79 @@ export function SellerAdBidsDialog({ ad, onClose }: SellerAdBidsDialogProps) {
               }}
             >
               {acceptMutation.isPending ? "Accepting…" : "Confirm Accept"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={bidToReject !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setBidToReject(null);
+            setRejectReason("");
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Reject this bid?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {bidToReject && (
+                <>
+                  You are rejecting a bid of{" "}
+                  <span className="font-semibold text-foreground">
+                    LKR {formatLkr(bidToReject.amount)}
+                  </span>{" "}
+                  from{" "}
+                  <span className="font-semibold text-foreground">
+                    {rejectBidderName}
+                  </span>
+                  .{" "}
+                  {willAutoCloseOnReject
+                    ? "Because bidding has ended and this is the last pending bid, rejecting it will also close bidding."
+                    : "The bidder will be notified and the highest pending bid will be recalculated."}
+                </>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="reject-bid-reason">
+              Reason{" "}
+              <span className="text-xs font-normal text-muted-foreground">
+                (optional — shown to the bidder)
+              </span>
+            </Label>
+            <Textarea
+              id="reject-bid-reason"
+              placeholder="Optional reason for rejecting this bid…"
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              className="min-h-[76px] resize-none"
+              maxLength={500}
+              disabled={rejectMutation.isPending}
+            />
+          </div>
+
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={rejectMutation.isPending}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={rejectMutation.isPending}
+              onClick={(e) => {
+                e.preventDefault();
+                if (bidToReject) {
+                  rejectMutation.mutate({
+                    bidId: bidToReject.id,
+                    reason: rejectReason.trim() || undefined,
+                  });
+                }
+              }}
+            >
+              {rejectMutation.isPending ? "Rejecting…" : "Reject Bid"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

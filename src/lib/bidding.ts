@@ -78,6 +78,14 @@ export interface AcceptBidResponse {
   orderId: number;
 }
 
+export interface RejectBidResponse {
+  id: number;
+  adId: number;
+  amount: string;
+  status: BidStatus;
+  biddingStatus: BiddingStatus;
+}
+
 /** Matches backend DECIMAL(12, 2): up to 10 integer digits and at most 2 decimals. */
 export const MONEY_REGEX = /^\d{1,10}(\.\d{1,2})?$/;
 
