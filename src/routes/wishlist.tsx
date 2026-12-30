@@ -116,20 +116,31 @@ function WishlistPage() {
                   </div>
                   <div className="p-3">
                     <h3 className="line-clamp-2 min-h-10 text-sm">{ad.title}</h3>
-                    {ad.price != null ? (
-                      <p className="mt-1 text-sm font-semibold text-brand">
-                        LKR {Number(ad.price).toLocaleString()}
-                      </p>
-                    ) : (
-                      <div className="mt-1">
+                    <div className="mt-1 flex items-center gap-2 flex-wrap">
+                      {ad.price != null ? (
+                        <>
+                          <p className="text-sm font-semibold text-brand">
+                            LKR {Number(ad.price).toLocaleString()}
+                          </p>
+                          {ad.isSold && (
+                            <Badge className="bg-emerald-600 text-white hover:bg-emerald-600 text-xs">
+                              Sold
+                            </Badge>
+                          )}
+                        </>
+                      ) : ad.isSold ? (
+                        <Badge className="bg-emerald-600 text-white hover:bg-emerald-600 text-xs">
+                          Sold
+                        </Badge>
+                      ) : (
                         <Badge
                           variant="outline"
                           className="border-brand/30 bg-brand/10 text-brand text-xs"
                         >
-                          {ad.isSold ? "Sold" : "Open for bids"}
+                          Open for bids
                         </Badge>
-                      </div>
-                    )}
+                      )}
+                    </div>
                   </div>
                 </article>
               ))}

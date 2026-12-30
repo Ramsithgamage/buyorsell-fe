@@ -66,16 +66,33 @@ function Price({ value, isSold }: { value: number | null; isSold?: boolean }) {
   if (value == null) {
     return (
       <div className="mt-1">
-        <Badge
-          variant="outline"
-          className="border-brand/30 bg-brand/10 text-brand text-xs"
-        >
-          {isSold ? "Sold" : "Open for bids"}
-        </Badge>
+        {isSold ? (
+          <Badge className="bg-emerald-600 text-white hover:bg-emerald-600 text-xs">
+            Sold
+          </Badge>
+        ) : (
+          <Badge
+            variant="outline"
+            className="border-brand/30 bg-brand/10 text-brand text-xs"
+          >
+            Open for bids
+          </Badge>
+        )}
       </div>
     );
   }
-  return <div className="mt-1 font-semibold text-brand">LKR {Number(value).toLocaleString()}</div>;
+  return (
+    <div className="mt-1 flex items-center gap-2 flex-wrap">
+      <span className="font-semibold text-brand">
+        LKR {Number(value).toLocaleString()}
+      </span>
+      {isSold && (
+        <Badge className="bg-emerald-600 text-white hover:bg-emerald-600 text-xs">
+          Sold
+        </Badge>
+      )}
+    </div>
+  );
 }
 
 function ProductCard({ l }: { l: Listing }) {

@@ -236,17 +236,28 @@ function Browse() {
                       <span className="block">Updated: {new Date(l.updatedAt).toLocaleDateString()}</span>
                     </div>
 
-                    <div className="mt-3 flex items-center justify-between">
+                    <div className="mt-3 flex items-center gap-2 flex-wrap">
                       {l.price != null ? (
-                        <span className="text-lg font-semibold text-brand">
-                          LKR {Number(l.price).toLocaleString()}
-                        </span>
+                        <>
+                          <span className="text-lg font-semibold text-brand">
+                            LKR {Number(l.price).toLocaleString()}
+                          </span>
+                          {l.isSold && (
+                            <Badge className="bg-emerald-600 text-white hover:bg-emerald-600">
+                              Sold
+                            </Badge>
+                          )}
+                        </>
+                      ) : l.isSold ? (
+                        <Badge className="bg-emerald-600 text-white hover:bg-emerald-600">
+                          Sold
+                        </Badge>
                       ) : (
                         <Badge
                           variant="outline"
                           className="border-brand/30 bg-brand/10 text-brand"
                         >
-                          {l.isSold ? "Sold" : "Open for bids"}
+                          Open for bids
                         </Badge>
                       )}
                     </div>

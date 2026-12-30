@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { formatLkr } from "@/lib/bidding";
 import { DataTable, type Column } from "@/components/dashboard/data-table";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -197,8 +198,19 @@ export function PurchaseHistoryDashboard({ subTab }: { subTab?: string }) {
     {
       key: "actions",
       label: "",
-      render: (row) =>
-        row.status === "PENDING" ? (
+      render: (row) => {
+        if (row.status !== "PENDING") return null;
+        if (row.bidId != null) {
+          return (
+            <Badge
+              variant="outline"
+              className="border-border bg-muted text-muted-foreground text-xs font-normal"
+            >
+              Accepted bid
+            </Badge>
+          );
+        }
+        return (
           <Button
             id={`cancel-order-${row.id}`}
             size="sm"
@@ -210,7 +222,8 @@ export function PurchaseHistoryDashboard({ subTab }: { subTab?: string }) {
             <XCircle className="h-3.5 w-3.5" />
             Cancel
           </Button>
-        ) : null,
+        );
+      },
     },
   ];
 
