@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { z } from "zod";
-import { Search, MapPin, Package, Plus, X } from "lucide-react";
+import { Search, Gavel, Package, Plus, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { api } from "@/lib/api";
 import { SiteHeader } from "@/components/site-header";
@@ -16,6 +16,13 @@ const searchSchema = z.object({
   q: z.string().catch(""),
   category: z.string().catch(""),
   sub: z.string().catch(""),
+  bidding: z
+    .preprocess((val) => {
+      if (val === "true" || val === true) return true;
+      if (val === "false" || val === false) return false;
+      return undefined;
+    }, z.boolean().optional())
+    .catch(undefined),
 });
 
 export const Route = createFileRoute("/browse")({
@@ -41,7 +48,7 @@ type Listing = {
 };
 
 function Browse() {
-  const { q, category, sub } = Route.useSearch();
+  const { q, category, sub, bidding } = Route.useSearch();
   const navigate = Route.useNavigate();
   const [term, setTerm] = useState(q);
   const [selectedAdId, setSelectedAdId] = useState<number | null>(null);
@@ -70,14 +77,22 @@ function Browse() {
   const waitingForCategory = !!category && catsLoading;
 
   const { data: result, isLoading: listingsLoading } = useQuery({
-    queryKey: ["listings", searchTerm, catId ?? null],
+    queryKey: ["listings", searchTerm, catId ?? null, bidding ?? "all"],
     enabled: !waitingForCategory,
     queryFn: async () => {
       const params = new URLSearchParams({ limit: "50", page: "1" });
       if (searchTerm) params.append("q", searchTerm);
       if (catId) params.append("categoryId", catId.toString());
 
-      const data = await api(`/advertisements?${params.toString()}`);
+      const endpoint =
+        bidding === true
+          ? `/advertisements/bidding?${params.toString()}`
+          : (() => {
+              if (bidding === false) params.append("biddingEnabled", "false");
+              return `/advertisements?${params.toString()}`;
+            })();
+
+      const data = await api(endpoint);
       return {
         items: (data?.data ?? []) as Listing[],
         total: (data?.meta?.totalItems ?? data?.data?.length ?? 0) as number,
@@ -142,17 +157,51 @@ function Browse() {
         {/* Sidebar */}
         <aside className="space-y-6">
           <div>
+            <h3 className="text-sm font-semibold mb-3 uppercase tracking-wider text-muted-foreground">Listing Type</h3>
+            <ul className="space-y-1">
+              <li>
+                <Link
+                  to="/browse"
+                  search={{ q, category, sub }}
+                  className={`block rounded-md px-3 py-2 text-sm ${bidding === undefined ? "bg-brand text-brand-foreground" : "hover:bg-accent"}`}
+                >
+                  All listings
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/browse"
+                  search={{ q, category, sub, bidding: true }}
+                  className={`flex items-center gap-1.5 rounded-md px-3 py-2 text-sm ${bidding === true ? "bg-brand text-brand-foreground" : "hover:bg-accent"}`}
+                >
+                  <Gavel className="h-3.5 w-3.5 shrink-0" />
+                  Open for bidding
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/browse"
+                  search={{ q, category, sub, bidding: false }}
+                  className={`block rounded-md px-3 py-2 text-sm ${bidding === false ? "bg-brand text-brand-foreground" : "hover:bg-accent"}`}
+                >
+                  Fixed price only
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          <div>
             <h3 className="text-sm font-semibold mb-3 uppercase tracking-wider text-muted-foreground">Categories</h3>
             <ul className="space-y-1">
               <li>
-                <Link to="/browse" search={{ q, category: "", sub: "" }}
+                <Link to="/browse" search={{ q, category: "", sub: "", ...(bidding !== undefined ? { bidding } : {}) }}
                   className={`block rounded-md px-3 py-2 text-sm ${!category ? "bg-brand text-brand-foreground" : "hover:bg-accent"}`}>
                   All categories
                 </Link>
               </li>
               {(categories ?? []).map((c) => (
                 <li key={c.id}>
-                  <Link to="/browse" search={{ q, category: c.slug, sub: "" }}
+                  <Link to="/browse" search={{ q, category: c.slug, sub: "", ...(bidding !== undefined ? { bidding } : {}) }}
                     className={`block rounded-md px-3 py-2 text-sm ${category === c.slug ? "bg-brand text-brand-foreground" : "hover:bg-accent"}`}>
                     {c.name}
                   </Link>
@@ -166,14 +215,14 @@ function Browse() {
               <h3 className="text-sm font-semibold mb-3 uppercase tracking-wider text-muted-foreground">Subcategories</h3>
               <ul className="space-y-1">
                 <li>
-                  <Link to="/browse" search={{ q, category, sub: "" }}
+                  <Link to="/browse" search={{ q, category, sub: "", ...(bidding !== undefined ? { bidding } : {}) }}
                     className={`block rounded-md px-3 py-2 text-sm ${!sub ? "bg-accent" : "hover:bg-accent"}`}>
                     All in {activeCat?.name}
                   </Link>
                 </li>
                 {subs.map((s) => (
                   <li key={s.id}>
-                    <Link to="/browse" search={{ q, category, sub: s.slug }}
+                    <Link to="/browse" search={{ q, category, sub: s.slug, ...(bidding !== undefined ? { bidding } : {}) }}
                       className={`block rounded-md px-3 py-2 text-sm ${sub === s.slug ? "bg-brand text-brand-foreground" : "hover:bg-accent"}`}>
                       {s.name}
                     </Link>
@@ -189,7 +238,15 @@ function Browse() {
           <div className="flex items-center justify-between mb-5">
             <div>
               <h1 className="text-2xl font-semibold">
-                {activeCat ? (activeSub ? `${activeCat.name} › ${activeSub.name}` : activeCat.name) : "All listings"}
+                {activeCat
+                  ? activeSub
+                    ? `${activeCat.name} › ${activeSub.name}`
+                    : activeCat.name
+                  : bidding === true
+                    ? "Open for bidding"
+                    : bidding === false
+                      ? "Fixed-price listings"
+                      : "All listings"}
                 {searchTerm && <span className="text-muted-foreground font-normal"> · "{searchTerm}"</span>}
               </h1>
               <p className="text-sm text-muted-foreground">{isLoading ? "Searching…" : `${result?.total ?? 0} results`}</p>

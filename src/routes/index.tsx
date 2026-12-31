@@ -10,14 +10,16 @@ import {
   Wallet,
   Headphones,
   Zap,
-  Star,
+  Gavel,
 } from "lucide-react";
 import { api } from "@/lib/api";
+import { type BiddingSummary, formatLkr } from "@/lib/bidding";
 import { SiteHeader } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { PromotionalCarousel } from "@/components/promotional-carousel";
+import { AdDetailsModal } from "@/components/ad-details-modal";
 import hero from "@/assets/hero.jpg";
 
 export const Route = createFileRoute("/")({
@@ -48,6 +50,10 @@ type Listing = {
   price: number | null;
   images: string[];
   isSold?: boolean;
+};
+
+type BiddingListing = Listing & {
+  biddingSummary?: BiddingSummary | null;
 };
 
 function useCountdown(seconds: number) {
@@ -124,9 +130,88 @@ function ProductCard({ l }: { l: Listing }) {
   );
 }
 
+function BiddingCard({
+  l,
+  onSelect,
+}: {
+  l: BiddingListing;
+  onSelect: (id: number) => void;
+}) {
+  const summary = l.biddingSummary;
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(l.id)}
+      className="group flex flex-col overflow-hidden rounded-lg border bg-card text-left transition hover:border-brand hover:shadow-lg cursor-pointer"
+    >
+      <div className="relative aspect-square w-full overflow-hidden bg-muted">
+        <Badge className="absolute left-2 top-2 z-10 gap-1 bg-brand text-brand-foreground hover:bg-brand text-[11px] px-2 py-0.5">
+          <Gavel className="h-3 w-3" />
+          Bidding
+        </Badge>
+        {l.images && l.images.length > 0 ? (
+          <img
+            src={l.images[0]}
+            alt={l.title}
+            loading="lazy"
+            className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+          />
+        ) : (
+          <div className="grid h-full w-full place-items-center text-muted-foreground">
+            <Store className="h-8 w-8" />
+          </div>
+        )}
+      </div>
+      <div className="flex flex-1 flex-col p-3">
+        <div className="line-clamp-2 min-h-10 text-sm">{l.title}</div>
+        <div className="mt-1 space-y-0.5">
+          {summary?.highestAmount ? (
+            <>
+              <div className="text-[11px] text-muted-foreground">
+                Highest bid ({summary.bidCount})
+              </div>
+              <div className="font-semibold text-brand tabular-nums text-sm">
+                LKR {formatLkr(summary.highestAmount)}
+              </div>
+            </>
+          ) : summary?.minPrice ? (
+            <>
+              <div className="text-[11px] text-muted-foreground">
+                Min bid
+              </div>
+              <div className="font-semibold text-brand tabular-nums text-sm">
+                LKR {formatLkr(summary.minPrice)}
+              </div>
+            </>
+          ) : l.price != null ? (
+            <>
+              <div className="text-[11px] text-muted-foreground">
+                Listed price
+              </div>
+              <div className="font-semibold text-brand tabular-nums text-sm">
+                LKR {Number(l.price).toLocaleString()}
+              </div>
+            </>
+          ) : (
+            <div className="pt-1">
+              <Badge
+                variant="outline"
+                className="border-brand/30 bg-brand/10 text-brand text-xs"
+              >
+                Open for bids
+              </Badge>
+            </div>
+          )}
+        </div>
+      </div>
+    </button>
+  );
+}
+
 function Landing() {
   const navigate = useNavigate();
   const [h, m, s] = useCountdown(6 * 3600 + 42 * 60);
+  const [selectedAdId, setSelectedAdId] = useState<number | null>(null);
 
   const { data: categories } = useQuery({
     queryKey: ["home-categories"],
@@ -137,15 +222,24 @@ function Landing() {
   });
 
   const { data: listings } = useQuery({
-    queryKey: ["home-listings"],
+    queryKey: ["home-listings", "non-bidding"],
     queryFn: async () => {
-      const data = await api("/advertisements?limit=24&page=1");
+      const data = await api("/advertisements?biddingEnabled=false&limit=24&page=1");
       return (data?.data ?? []) as Listing[];
+    },
+  });
+
+  const { data: biddingListings } = useQuery({
+    queryKey: ["home-listings", "bidding"],
+    queryFn: async () => {
+      const data = await api("/advertisements/bidding?limit=6&page=1");
+      return (data?.data ?? []) as BiddingListing[];
     },
   });
 
   const flash = (listings ?? []).slice(0, 6);
   const forYou = (listings ?? []).slice(0, 18);
+  const openBids = biddingListings ?? [];
 
   return (
     <div className="min-h-screen bg-secondary/30">
@@ -299,6 +393,42 @@ function Landing() {
         <PromotionalCarousel />
       </section>
 
+      {/* Open for Bidding */}
+      <section id="open-bidding-section" className="mx-auto max-w-7xl px-4 pb-6">
+        <div className="rounded-lg border bg-card p-4">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="flex items-center gap-2 text-xl font-semibold">
+                <Gavel className="h-5 w-5 shrink-0 text-brand" />
+                Open for Bidding
+              </h2>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Place your bid on live auction listings from sellers.
+              </p>
+            </div>
+            <Link
+              to="/browse"
+              search={{ q: "", category: "", sub: "", bidding: true }}
+              className="shrink-0 text-sm text-brand hover:underline"
+            >
+              View all →
+            </Link>
+          </div>
+
+          {openBids.length > 0 ? (
+            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+              {openBids.map((l) => (
+                <BiddingCard key={l.id} l={l} onSelect={setSelectedAdId} />
+              ))}
+            </div>
+          ) : (
+            <div className="mt-4 rounded-lg border border-dashed py-8 text-center text-sm text-muted-foreground">
+              No open bidding listings right now.
+            </div>
+          )}
+        </div>
+      </section>
+
       {/* Just for you */}
       <section className="mx-auto max-w-7xl px-4 pb-12">
         <h2 className="mb-4 border-b-2 border-brand pb-2 text-xl font-semibold text-brand">
@@ -310,11 +440,13 @@ function Landing() {
           ))}
         </div>
         <div className="mt-6 text-center">
-          <Link to="/browse" search={{ q: "", category: "", sub: "" }}>
+          <Link to="/browse" search={{ q: "", category: "", sub: "", bidding: false }}>
             <Button variant="outline">Load more listings</Button>
           </Link>
         </div>
       </section>
+
+      <AdDetailsModal id={selectedAdId} onClose={() => setSelectedAdId(null)} />
 
       <footer className="border-t bg-card">
         <div className="mx-auto flex max-w-7xl flex-wrap justify-between gap-4 px-4 py-10 text-sm text-muted-foreground">
